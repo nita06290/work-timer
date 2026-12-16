@@ -11,7 +11,6 @@
 <meta name="theme-color" content="#111312" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="作業タイマー">
-<link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -70,8 +69,10 @@ h2{font-size:16px;font-weight:600}
 .live .play{background:var(--go);color:var(--on)}
 
 .wide{width:100%;display:flex;justify-content:space-between;gap:12px;align-items:center;padding:0;min-height:56px}#first .wide{justify-content:center}
+#qr{width:min(260px,100%);margin:16px auto}#qr svg{display:block;width:100%;border-radius:10px}#set-info{margin-top:12px}
+#sums{display:grid;gap:18px;padding:16px 0 36px}#sums span{display:flex}#sums div>span:first-child{justify-content:space-between;gap:12px;font-size:14px;margin-bottom:6px;align-items:baseline}#sums b{font-weight:500;font-size:16px;white-space:nowrap}#sums em{font-style:normal;color:var(--sub);font-size:14px;font-weight:400}#sums .bar i{flex:none;border-radius:0}.bar .over{background:var(--l5)!important}
 #pace{font-size:14px;color:var(--sub);margin-top:16px}#pace:empty{display:none}
-#span{max-width:none;margin:0 0 32px;text-align:left}#span dd{font-size:20px}
+#span{max-width:none;margin:0 0 32px;text-align:left}#span dd{font-size:clamp(15px,4.4vw,20px);white-space:nowrap}
 dialog p,dialog li{font-size:14px;color:var(--sub)}dialog a{color:var(--go)}
 dialog ol{margin:0 0 18px;padding-left:1.4em;display:grid;gap:8px}
 #d-set h2:not(:first-child){font-size:16px;margin:28px 0 10px}#d-set .acts{margin-top:12px}
@@ -139,7 +140,7 @@ nav [aria-selected=true]{border-color:var(--ink)}
 <p class="err" role="alert" hidden></p>
 <button class="main">作成</button>
 </form>
-<button class="text wide" data-set>ほかの端末の記録を使う</button>
+<button class="text wide" data-set>スマホやPCの記録を開く</button>
 </div>
 <div id="work" hidden>
 <div id="stage">
@@ -147,11 +148,11 @@ nav [aria-selected=true]{border-color:var(--ink)}
 <p id="cap">残り</p>
 <p id="big" role="timer" aria-live="off"></p>
 <span class="bar"><i id="prog"></i></span>
-<dl><div><dt>今日</dt><dd id="s-day"></dd></div><div><dt>累計</dt><dd id="s-sum"></dd></div><div><dt>目標</dt><dd id="s-goal"></dd></div></dl>
+<dl><div><dt>今日</dt><dd id="s-day"></dd></div><div><dt id="l-sum">累計</dt><dd id="s-sum"></dd></div><div><dt>目標</dt><dd id="s-goal"></dd></div></dl>
 <button class="main" id="go"></button>
 <p id="pace"></p>
 </div>
-<div><div class="head"><h2>作業</h2><button class="text" id="add">追加</button></div><ul id="list"></ul><button class="text wide" data-set><span>同期とバックアップ</span><span id="sync"></span></button></div>
+<div><div class="head"><h2>作業</h2><button class="text" id="add">追加</button></div><ul id="list"></ul><button class="text wide" data-set><span>スマホとPCで使う</span><span id="sync"></span></button></div>
 </div>
 </section>
 
@@ -161,6 +162,7 @@ nav [aria-selected=true]{border-color:var(--ink)}
 <div id="scr"><div id="months" aria-hidden="true"></div><div id="cells"></div></div></div>
 <p class="key" aria-hidden="true">少<i></i><i class="v1"></i><i class="v2"></i><i class="v3"></i><i class="v4"></i><i class="v5"></i>多</p>
 <dl id="span"><div><dt>今週</dt><dd id="r-w"></dd></div><div><dt>今月</dt><dd id="r-m"></dd></div><div><dt>今年</dt><dd id="r-y"></dd></div></dl>
+<div class="head"><h2 style="line-height:44px">累計</h2></div><div id="sums"></div>
 <div class="head"><h2 id="date"></h2><button class="text" id="addlog">記録を追加</button></div>
 <p id="sum"></p><div id="split"></div><ul id="log"></ul>
 </section>
@@ -193,14 +195,16 @@ nav [aria-selected=true]{border-color:var(--ink)}
 <div class="acts"><button type="button" id="long-go">まだ続けている</button><button class="ok">この時刻で停止</button></div>
 </form></dialog>
 
-<dialog id="d-set" aria-labelledby="set-h"><h2 id="set-h">同期</h2>
-<div id="set-on"><p id="set-info"></p><div class="acts"><button id="set-now">今すぐ同期</button><button id="set-off">同期を解除</button></div></div>
+<dialog id="d-set" aria-labelledby="set-h"><h2 id="set-h">スマホとPCで使う</h2>
+<div id="set-on"><p>スマホのカメラで読み取ると、この画面がそのまま開きます。</p><div id="qr"></div>
+<p>URLを知っている人は記録を見たり変えたりできます。ほかの人には見せないでください。</p>
+<div class="acts"><button id="set-copy">URLをコピー</button><button id="set-off">接続を解除</button></div><p id="set-info"></p></div>
 <form id="f-set" novalidate>
-<ol><li><a id="tok-link" target="_blank" rel="noopener noreferrer">GitHubで鍵を作る</a>。Repository accessは「Only select repositories」で記録用のリポジトリだけを選び、ContentsはRead and writeにします。</li><li>できた鍵を下に貼り付けます。鍵はこの端末にだけ保存されます。</li></ol>
-<label>記録用リポジトリ<input id="set-repo" autocomplete="username" autocapitalize="off" spellcheck="false"></label>
-<label>鍵<input id="set-tok" type="password" autocomplete="current-password" placeholder="github_pat_"></label>
+<p>最初に1回だけ、あなたの記録を開くための鍵を作ります。あとは専用のURLを開くだけで、どの端末でも同じ画面になります。</p>
+<ol><li><a id="tok-link" target="_blank" rel="noopener noreferrer">GitHubで鍵を作る</a></li><li>「Only select repositories」を選び、<b id="set-repo"></b> を指定して作成</li><li>できた鍵を下に貼り付け</li></ol>
+<label>鍵<input id="set-tok" type="password" autocomplete="off" placeholder="github_pat_"></label>
 <p class="err" role="alert" hidden></p>
-<button class="main" id="set-go">つなぐ</button>
+<button class="main" id="set-go">専用URLを作る</button>
 </form>
 <h2>バックアップ</h2><p>すべての作業と記録を1つのファイルに保存します。読み込むと、今の記録に足されます。</p>
 <div class="acts"><button id="bk-out">書き出す</button><button id="bk-in">読み込む</button></div><input type="file" id="bk-file" accept=".json,application/json" hidden>
@@ -208,6 +212,7 @@ nav [aria-selected=true]{border-color:var(--ink)}
 <button class="text wide" data-close style="justify-content:center">閉じる</button>
 </dialog>
 
+<script src="qr.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

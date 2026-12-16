@@ -116,7 +116,7 @@ async function connect(repo,tok){
   const was=cfg;gen++;cfg={repo,tok};let r;
   try{r=await api('')}catch{cfg=was;return'GitHubに接続できません。通信状態を確認してください。'}
   const d=r.ok?await r.json():null;
-  const m=r.status===401?'鍵が正しくないか、期限が切れています。':!d?'リポジトリが見つかりません。名前と、鍵で選んだリポジトリを確認してください。':!d.private?'このリポジトリは公開されています。記録用には非公開のものを使ってください。':'';
+  const m=r.status===401?'鍵が正しくないか、期限が切れています。':!d?'この鍵では記録を開けません。鍵を作るときに '+repo+' を選んだか確認してください。':!d.private?'このリポジトリは公開されています。記録用には非公開のものを使ってください。':'';
   if(m){cfg=was;return m}
   ops=toOps(st);base={acts:{},months:{},timer:{}};shas={};etag='';old.clear();state='busy';retry=0;
   store.set('cfg',cfg);keep();busy=false;await sync();
@@ -133,12 +133,12 @@ function toggle(a){
 
 /* 表示 */
 const text=(id,v)=>{const e=$(id);if(e.textContent!==v)e.textContent=v};
-const SYNC={ok:'同期済み',busy:'同期中',wait:'未同期',key:'鍵を確認してください',repo:'リポジトリを確認してください',perm:'権限を確認してください'};
+const SYNC={ok:'接続済み',busy:'接続中',wait:'未接続',key:'鍵の期限切れ',repo:'記録が見つかりません',perm:'鍵の権限が不足'};
 const name=a=>acts.find(x=>x.id===a)?.name??'';
-let listHtml='';
+let listHtml='',urlMsg='';
 function draw(){
   const bad=cfg&&(['key','repo','perm'].includes(state)||state==='wait'&&ops.length);
-  const msg=!bad?'':state==='wait'?'まだ同期できていません。接続が戻ると自動で保存します。':'同期が止まっています。「同期とバックアップ」から確認してください。';
+  const msg=urlMsg?urlMsg:!bad?'':state==='wait'?'オフラインです。接続が戻ると自動で保存します。':'記録を保存先に送れていません。「スマホとPCで使う」で接続を解除し、鍵を作り直してください。';
   text('note',msg);$('note').hidden=!msg;
   text('sync',cfg?SYNC[state]||'':'この端末だけに保存');
   $('first').hidden=!!acts.length;$('work').hidden=!acts.length;
@@ -153,17 +153,17 @@ function draw(){
 }
 function tick(){
   const a=acts.find(x=>x.id===sel);if(!a)return;
-  const on=st.timer.on&&st.timer.a===a.id,t=sumOf(a.id),left=a.goal-t,pct=x=>Math.min(100,sumOf(x.id)/x.goal*100)+'%';
-  text('name',a.name);text('cap',left>0?'残り':'目標達成');text('big',clock(left>0?left:t));
+  const on=!!st.timer.on&&st.timer.a===a.id,t=sumOf(a.id),left=a.goal-t,pct=x=>Math.min(100,sumOf(x.id)/x.goal*100)+'%';
+  text('name',a.name);text('cap',left>0?'残り':dur(a.goal)+'達成');text('big',clock(left>0?left:t));
   $('prog').style.width=pct(a);
-  text('s-day',dur(dayOf(key(Date.now()),a.id)));text('s-sum',dur(t));text('s-goal',dur(a.goal));
+  text('s-day',dur(dayOf(key(Date.now()),a.id)));text('l-sum',left>0?'累計':'達成後');text('s-sum',left>0?dur(t):'+'+dur(-left));text('s-goal',dur(a.goal));
   text('go',on?'停止':'開始');$('go').classList.toggle('run',on);
   text('pace',pace(a,left));
   for(const li of $('list').children){
     const x=acts.find(x=>x.id===li.dataset.id),r=st.timer.on&&st.timer.a===x.id,l=x.goal-sumOf(x.id);
     li.className=(x.id===sel?'sel ':'')+(r?'live':'');
     li.querySelector('.pick').setAttribute('aria-pressed',x.id===sel);
-    li.querySelector('small').textContent=r?(l>0?clock(l):'達成'):l>0?'残り '+dur(l):'達成';
+    li.querySelector('small').textContent=l>0?(r?clock(l):'残り '+dur(l)):'達成 '+(r?clock(x.goal-l):dur(x.goal-l));
     li.querySelector('.bar i').style.width=pct(x);
     const b=li.querySelector('.play'),s=r?'stop':'play';
     if(b.dataset.s!==s){b.dataset.s=s;b.innerHTML=ICON[s];b.setAttribute('aria-label',x.name+(r?'を停止':'を開始'))}
@@ -200,6 +200,8 @@ function drawLog(){
   if(heatKey!==start+''){heatKey=start+'';$('scr').scrollLeft=1e6}
   const N=new Date(now),from=(t0)=>{let s=0;for(const k in merged)if(k>=key(t0)&&k<=key(now))s+=filter?merged[k][filter]||0:Object.values(merged[k]).reduce((a,b)=>a+b,0);return dur(s)};
   text('r-w',from(midnight(now,-N.getDay())));text('r-m',from(new Date(N.getFullYear(),N.getMonth(),1)));text('r-y',from(new Date(N.getFullYear(),0,1)));
+  $('sums').innerHTML=acts.filter(a=>!filter||a.id===filter).map(a=>{const s=sumOf(a.id),w=Math.min(100,a.goal/Math.max(s,a.goal)*100),o=s>a.goal;
+    return`<div><span>${esc(a.name)}<b>${dur(s)} <em>/ ${dur(a.goal)}</em></b></span><span class="bar" style="display:flex"><i style="width:${o?w:s/a.goal*100}%"></i>${o?`<i class="over" style="width:${100-w}%"></i>`:''}</span></div>`}).join('');
   const d=dayOf(day),ids=acts.filter(a=>d[a.id]&&(!filter||a.id===filter)),sum=ids.reduce((s,a)=>s+d[a.id],0);
   text('date',day===key(now)?'今日':jp(day));text('sum',dur(sum));$('addlog').hidden=!acts.length;
   $('split').hidden=ids.length<2;
@@ -262,27 +264,41 @@ $('f-long').onsubmit=e=>{e.preventDefault();const t=st.timer;if(!t.on||t.id!==$(
   const n=new Date($('long-e').value).getTime(),m=!n?'時刻を入力してください。':n<=t.s?'開始より後の時刻にしてください。':n>Date.now()+60e3?'未来の時刻は指定できません。':'';
   err('f-long',m);if(m)return;$('d-long').close();act(...stopOps(Math.min(n,Date.now())))};
 
-/* 同期とバックアップ */
+/* 専用URL: #k=鍵 を付けたURLを開くだけで接続する。#以降はサーバーには送られない */
+const me=/^([^.]+)\.github\.io$/.exec(location.hostname)?.[1],REPO=(me??'me')+'/work-timer-data';
+const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
+const myURL=()=>location.origin+location.pathname+'#k='+cfg.tok;
+let shown='';
 function drawSet(){
   $('set-on').hidden=!cfg;$('f-set').hidden=!!cfg;
-  if(cfg)text('set-info',cfg.repo+'：'+(SYNC[state]||'')+(lastSync?'（'+hm(lastSync)+'）':''));
+  if(!cfg){$('qr').textContent=shown='';return}
+  text('set-info',(SYNC[state]||'')+(lastSync?'（最終更新 '+hm(lastSync)+'）':''));
+  if(shown!==cfg.tok){shown=cfg.tok;$('qr').innerHTML=qrSVG(myURL())}
 }
 for(const b of document.querySelectorAll('[data-set]'))b.onclick=()=>{
-  err('f-set','');text('bk-msg','');
-  const me=/^([^.]+)\.github\.io$/.exec(location.hostname)?.[1]??'';
-  $('set-repo').value||=me?me+'/work-timer-data':'';
+  err('f-set','');text('bk-msg','');text('set-repo',REPO.split('/')[1]);text('set-copy','URLをコピー');
   $('tok-link').href='https://github.com/settings/personal-access-tokens/new?name=work-timer&description=work-timer&contents=write&expires_in=366'+(me?'&target_name='+me:'');
   drawSet();$('d-set').showModal();
 };
 $('f-set').onsubmit=async e=>{e.preventDefault();
-  const repo=$('set-repo').value.trim(),tok=$('set-tok').value.trim();
-  if(!/^[\w.-]+\/[\w.-]+$/.test(repo)){err('f-set','リポジトリは「ユーザー名/リポジトリ名」で入力してください。');return}
-  if(!/^[\w]+$/.test(tok)){err('f-set','鍵を貼り付けてください。');return}
-  $('set-go').disabled=true;text('set-go','接続中');const m=await connect(repo,tok);$('set-go').disabled=false;text('set-go','つなぐ');
-  if(m){if(state==='perm'){disconnect()}err('f-set',m)}else{$('set-tok').value='';derive();draw()}};
+  const tok=$('set-tok').value.trim();if(!/^\w+$/.test(tok)){err('f-set','鍵を貼り付けてください。');return}
+  $('set-go').disabled=true;text('set-go','接続中');const m=await connect(REPO,tok);$('set-go').disabled=false;text('set-go','専用URLを作る');
+  if(m){if(state==='perm')disconnect();err('f-set',m)}else{$('set-tok').value='';urlMsg='';keepHash();derive();draw()}};
+$('set-copy').onclick=async()=>{try{await navigator.clipboard.writeText(myURL());text('set-copy','コピーしました')}catch{text('set-copy','コピーできません')}};
+/* iPhoneは「ホーム画面に追加」したときに保存領域が分かれるので、URLに鍵を残して引き継ぐ。ほかの端末では消す */
+function keepHash(){history.replaceState(null,'',ios&&cfg?'#k='+cfg.tok:location.pathname)}
+async function fromURL(){
+  const tok=/^#k=(\w+)$/.exec(location.hash)?.[1];if(!tok)return;
+  if(cfg?.tok===tok){keepHash();return}
+  urlMsg='記録を開いています';draw();
+  const m=await connect(REPO,tok);if(state==='perm')disconnect();
+  urlMsg=m;if(!m)keepHash();derive();draw();
+}
+addEventListener('hashchange',fromURL);
+if(!ios){const l=document.createElement('link');l.rel='manifest';l.href='manifest.webmanifest';document.head.append(l)}
+
 function disconnect(){derive();gen++;cfg=null;state='';base=st;ops=[];shas={};etag='';clearTimeout(timer);busy=false;store.set('cfg',null);keep();derive();draw()}
-$('set-off').onclick=()=>{disconnect();drawSet()};
-$('set-now').onclick=()=>{etag='';retry=0;sync()};
+$('set-off').onclick=()=>{disconnect();keepHash();drawSet()};
 $('bk-out').onclick=()=>{const u=URL.createObjectURL(new Blob([JSON.stringify({app:'work-timer',v:1,...st})],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download='作業タイマー-'+key(Date.now())+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),9000)};
 $('bk-in').onclick=()=>$('bk-file').click();
 $('bk-file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
@@ -301,7 +317,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden){draw();sy
 addEventListener('online',()=>{retry=0;sync()});
 addEventListener('storage',e=>{if(/^wt-(base|ops|cfg)$/.test(e.key)&&!busy){base=store.get('base',base);shas=store.get('shas',shas);ops=store.get('ops',ops);cfg=store.get('cfg',null);derive();draw()}});
 
-derive();draw();sync();
+derive();draw();fromURL();sync();
 navigator.storage?.persist?.();
 if('serviceWorker' in navigator&&location.protocol==='https:'||location.hostname==='127.0.0.1')navigator.serviceWorker.register('sw.js');
 }

@@ -1,6 +1,6 @@
 /* ネットワーク優先、オフライン時はキャッシュ。記録の通信（api.github.com）には触れない */
-const C='work-timer-v1',F='work-timer-fonts';
-self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(['./','index.html','app.js','manifest.webmanifest','icons/icon-192.png','icons/icon-180.png'])).then(()=>self.skipWaiting())));
+const C='work-timer-v2',F='work-timer-fonts';
+self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(['./','index.html','app.js','qr.js','manifest.webmanifest','icons/icon-192.png','icons/icon-180.png'])).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('work-timer-')&&n!==C&&n!==F).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{
   const r=e.request,u=new URL(r.url);if(r.method!=='GET')return;
