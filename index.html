@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>作業タイマー</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' https://api.github.com https://fonts.googleapis.com https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111312" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="作業タイマー">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#111312);--ink:light-dark(#161817,#f0f2f1);--sub:light-dark(#686d6a,#9ba19e);
+--line:light-dark(#e6e8e7,#2a2d2b);--fill:light-dark(#f3f4f3,#1c1f1d);--pop:light-dark(#fff,#1c1f1d);
+--go:light-dark(#187a43,#3fb56f);--on:light-dark(#fff,#08150d);--bad:light-dark(#c0322b,#ff7b72);
+--l0:light-dark(#ebedec,#222523);--l1:light-dark(#bfe5cd,#17402a);--l2:light-dark(#86cca1,#1f6540);--l3:light-dark(#46a96e,#2b8f58);--l4:light-dark(#187a43,#45bd77);--l5:light-dark(#0a4826,#93e8b4)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 "Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif;font-variant-numeric:tabular-nums;font-feature-settings:"tnum","palt" 0;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:inherit}
+button{border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:2px solid var(--go);outline-offset:2px}
+h1,h2,p,ul,dl,dd{margin:0;padding:0}ul{list-style:none}
+main{max-width:1000px;margin:auto;padding:calc(28px + env(safe-area-inset-top,0px)) 20px calc(96px + env(safe-area-inset-bottom,0px))}
+
+nav{position:fixed;z-index:2;inset:auto 0 0;display:flex;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{flex:1;height:60px;display:grid;place-content:center;justify-items:center;gap:2px;font-size:13px;color:var(--sub)}
+nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+nav [aria-selected=true]{color:var(--ink);font-weight:600}
+#note{font-size:14px;color:var(--sub);text-align:center;padding-bottom:16px}
+
+#stage{text-align:center;padding:12px 0 36px}
+#stage header{display:flex;justify-content:center;align-items:center;min-height:44px}
+h1{font-size:20px;font-weight:600;overflow-wrap:anywhere}
+.text{min-height:44px;padding:0 12px;font-size:14px;color:var(--sub)}
+#cap{font-size:14px;color:var(--sub);margin-top:20px}
+#big{font-size:clamp(50px,15.4vw,92px);line-height:1.15;font-weight:500;letter-spacing:-.025em;white-space:nowrap}
+.bar{display:block;height:4px;border-radius:2px;background:var(--l0);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--go);border-radius:2px}
+#stage>.bar{margin:18px auto 0;max-width:420px}
+dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));max-width:420px;margin:20px auto 32px}
+dt{font-size:13px;color:var(--sub)}dd{font-size:16px;font-weight:500}
+.main{height:56px;width:100%;max-width:420px;border-radius:28px;background:var(--go);color:var(--on);font-size:17px;font-weight:600;transition:transform .12s}
+.main:active{transform:scale(.98)}
+.main.run{background:var(--ink);color:var(--bg)}
+
+.head{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line)}
+h2{font-size:16px;font-weight:600}
+.head .text{color:var(--go);font-weight:600;padding-right:0}
+#list li{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line)}
+.pick{flex:1;text-align:left;padding:14px 0 16px;display:grid;gap:7px}
+.pick>span:first-child{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.pick b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pick small{font-size:14px;color:var(--sub);white-space:nowrap}
+.sel b{font-weight:600}
+.live small{color:var(--go);font-weight:600}
+.play{width:44px;height:44px;border-radius:50%;background:var(--fill);display:grid;place-items:center;flex:none;color:var(--go)}
+.play svg{width:18px;height:18px;fill:currentColor}
+.live .play{background:var(--go);color:var(--on)}
+
+.wide{width:100%;display:flex;justify-content:space-between;gap:12px;align-items:center;padding:0;min-height:56px}#first .wide{justify-content:center}
+#pace{font-size:14px;color:var(--sub);margin-top:16px}#pace:empty{display:none}
+#span{max-width:none;margin:0 0 32px;text-align:left}#span dd{font-size:20px}
+dialog p,dialog li{font-size:14px;color:var(--sub)}dialog a{color:var(--go)}
+dialog ol{margin:0 0 18px;padding-left:1.4em;display:grid;gap:8px}
+#d-set h2:not(:first-child){font-size:16px;margin:28px 0 10px}#d-set .acts{margin-top:12px}
+#first{max-width:420px;margin:6vh auto 0}#first h1{font-size:26px;line-height:1.35;margin-bottom:28px}
+form{display:grid;gap:18px}
+label{display:grid;gap:6px;font-size:14px;color:var(--sub)}
+input,select{width:100%;height:50px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:0 14px;font-size:16px}
+.unit{position:relative}.unit input{padding-right:60px}.unit span{position:absolute;right:14px;top:13px;font-size:16px}
+.err{color:var(--bad);font-size:14px}
+dialog{width:min(420px,calc(100% - 32px));border:0;border-radius:18px;padding:24px;background:var(--pop);color:var(--ink);box-shadow:0 16px 60px #0004}
+dialog::backdrop{background:#0007}
+dialog h2{font-size:18px;margin-bottom:18px}
+.acts{display:flex;gap:10px}.acts button{flex:1;height:50px;border-radius:25px;font-weight:600;font-size:16px;background:var(--fill)}
+.acts .ok{background:var(--go);color:var(--on)}
+.del{min-height:44px;color:var(--bad);font-size:14px;justify-self:center;padding:0 12px}
+
+#chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -20px 24px;padding:3px 20px}
+#chips button{flex:none;height:44px;padding:0 18px;border-radius:22px;background:var(--fill);font-size:14px;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#chips [aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:600}
+#heat{--c:18px;--g:4px;display:flex;gap:8px}
+#days{display:grid;grid-template-rows:repeat(7,var(--c));gap:var(--g);padding-top:24px;font-size:13px;line-height:var(--c);color:var(--sub);flex:none}
+#scr{flex:1;overflow-x:auto;padding-bottom:10px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+#months{position:relative;height:24px;font-size:13px;line-height:18px;color:var(--sub)}#months span{position:absolute;white-space:nowrap}
+#cells{display:grid;grid-template-rows:repeat(7,var(--c));grid-auto-flow:column;grid-auto-columns:var(--c);gap:var(--g);width:max-content;padding:0 2px 2px 0}
+#cells button,.key i{border-radius:4px;background:var(--l0)}
+#cells button:focus-visible{outline-offset:0}
+.v1{background:var(--l1)!important}.v2{background:var(--l2)!important}.v3{background:var(--l3)!important}.v4{background:var(--l4)!important}.v5{background:var(--l5)!important}
+#cells [aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--ink)}
+.key{display:flex;gap:4px;align-items:center;justify-content:flex-end;font-size:13px;color:var(--sub);margin:8px 0 24px}.key i{width:13px;height:13px;border-radius:3px}.key i:first-of-type{margin-left:5px}.key i:last-of-type{margin-right:5px}
+#sum{font-size:34px;font-weight:500;letter-spacing:-.02em;line-height:1.2;margin:16px 0 12px}
+#split{display:grid;gap:12px;padding:6px 0 20px}#split span{display:flex;justify-content:space-between;gap:12px;font-size:14px;margin-bottom:5px}
+#log{border-top:1px solid var(--line)}#log:empty{border:0}
+#log li{border-bottom:1px solid var(--line)}
+#log button,#log p{width:100%;min-height:56px;display:grid;grid-template-columns:minmax(0,1fr) auto 92px;gap:12px;align-items:center;text-align:left}
+#log span{font-size:14px;color:var(--sub)}#log span:last-child{text-align:right;color:var(--ink)}
+#log b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+@media(min-width:820px){
+main{padding-top:112px;padding-bottom:48px}
+nav{inset:0 0 auto;justify-content:center;gap:28px;border:0;border-bottom:1px solid var(--line);padding:0}
+nav button{flex:none;height:60px;font-size:15px;border-bottom:2px solid transparent;padding:2px 4px 0}nav svg{display:none}
+nav [aria-selected=true]{border-color:var(--ink)}
+#work{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:72px;align-items:start}
+#big{font-size:84px}
+}
+@media(min-width:1000px){#heat{--c:14px;--g:3px}#cells button{border-radius:3px}}
+@media(hover:hover){.text:hover{color:var(--ink)}.main:hover{filter:brightness(1.08)}#log button:hover b{text-decoration:underline;text-underline-offset:3px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<nav role="tablist" aria-label="画面">
+<button role="tab" id="t-timer" aria-controls="p-timer" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 1.5M9.5 2.5h5"/></svg>タイマー</button>
+<button role="tab" id="t-log" aria-controls="p-log" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>記録</button>
+</nav>
+<main>
+<p id="note" role="status" hidden></p>
+
+<section id="p-timer" role="tabpanel" aria-labelledby="t-timer">
+<div id="first" hidden>
+<h1>何に時間を使いますか</h1>
+<form id="f-first" novalidate>
+<label>作業名<input id="first-name" maxlength="40" placeholder="勉強" autocomplete="off"></label>
+<label>目標時間<span class="unit"><input id="first-goal" inputmode="decimal" placeholder="1000" autocomplete="off"><span>時間</span></span></label>
+<p class="err" role="alert" hidden></p>
+<button class="main">作成</button>
+</form>
+<button class="text wide" data-set>ほかの端末の記録を使う</button>
+</div>
+<div id="work" hidden>
+<div id="stage">
+<header><h1 id="name"></h1><button class="text" id="edit">編集</button></header>
+<p id="cap">残り</p>
+<p id="big" role="timer" aria-live="off"></p>
+<span class="bar"><i id="prog"></i></span>
+<dl><div><dt>今日</dt><dd id="s-day"></dd></div><div><dt>累計</dt><dd id="s-sum"></dd></div><div><dt>目標</dt><dd id="s-goal"></dd></div></dl>
+<button class="main" id="go"></button>
+<p id="pace"></p>
+</div>
+<div><div class="head"><h2>作業</h2><button class="text" id="add">追加</button></div><ul id="list"></ul><button class="text wide" data-set><span>同期とバックアップ</span><span id="sync"></span></button></div>
+</div>
+</section>
+
+<section id="p-log" role="tabpanel" aria-labelledby="t-log" hidden>
+<div id="chips" role="group" aria-label="作業で絞り込み"></div>
+<div id="heat"><div id="days" aria-hidden="true"><span></span><span>月</span><span></span><span>水</span><span></span><span>金</span><span></span></div>
+<div id="scr"><div id="months" aria-hidden="true"></div><div id="cells"></div></div></div>
+<p class="key" aria-hidden="true">少<i></i><i class="v1"></i><i class="v2"></i><i class="v3"></i><i class="v4"></i><i class="v5"></i>多</p>
+<dl id="span"><div><dt>今週</dt><dd id="r-w"></dd></div><div><dt>今月</dt><dd id="r-m"></dd></div><div><dt>今年</dt><dd id="r-y"></dd></div></dl>
+<div class="head"><h2 id="date"></h2><button class="text" id="addlog">記録を追加</button></div>
+<p id="sum"></p><div id="split"></div><ul id="log"></ul>
+</section>
+</main>
+
+<dialog id="d-act" aria-labelledby="act-h"><h2 id="act-h"></h2>
+<form id="f-act" novalidate>
+<label>作業名<input id="act-name" maxlength="40" autocomplete="off"></label>
+<label>目標時間<span class="unit"><input id="act-goal" inputmode="decimal" autocomplete="off"><span>時間</span></span></label>
+<p class="err" role="alert" hidden></p>
+<div class="acts"><button type="button" data-close>キャンセル</button><button class="ok">保存</button></div>
+<button type="button" class="del" id="act-del"></button>
+</form></dialog>
+
+<dialog id="d-ses" aria-labelledby="ses-h"><h2 id="ses-h"></h2>
+<form id="f-ses" novalidate>
+<label>作業<select id="ses-act"></select></label>
+<label>開始<input type="datetime-local" id="ses-s"></label>
+<label>終了<input type="datetime-local" id="ses-e"></label>
+<p class="err" role="alert" hidden></p>
+<div class="acts"><button type="button" data-close>キャンセル</button><button class="ok">保存</button></div>
+<button type="button" class="del" id="ses-del"></button>
+</form></dialog>
+
+<dialog id="d-long" aria-labelledby="long-h"><h2 id="long-h">まだ続けていますか</h2>
+<form id="f-long" novalidate>
+<p id="long-t"></p>
+<label>実際に終えた時刻<input type="datetime-local" id="long-e"></label>
+<p class="err" role="alert" hidden></p>
+<div class="acts"><button type="button" id="long-go">まだ続けている</button><button class="ok">この時刻で停止</button></div>
+</form></dialog>
+
+<dialog id="d-set" aria-labelledby="set-h"><h2 id="set-h">同期</h2>
+<div id="set-on"><p id="set-info"></p><div class="acts"><button id="set-now">今すぐ同期</button><button id="set-off">同期を解除</button></div></div>
+<form id="f-set" novalidate>
+<ol><li><a id="tok-link" target="_blank" rel="noopener noreferrer">GitHubで鍵を作る</a>。Repository accessは「Only select repositories」で記録用のリポジトリだけを選び、ContentsはRead and writeにします。</li><li>できた鍵を下に貼り付けます。鍵はこの端末にだけ保存されます。</li></ol>
+<label>記録用リポジトリ<input id="set-repo" autocomplete="username" autocapitalize="off" spellcheck="false"></label>
+<label>鍵<input id="set-tok" type="password" autocomplete="current-password" placeholder="github_pat_"></label>
+<p class="err" role="alert" hidden></p>
+<button class="main" id="set-go">つなぐ</button>
+</form>
+<h2>バックアップ</h2><p>すべての作業と記録を1つのファイルに保存します。読み込むと、今の記録に足されます。</p>
+<div class="acts"><button id="bk-out">書き出す</button><button id="bk-in">読み込む</button></div><input type="file" id="bk-file" accept=".json,application/json" hidden>
+<p class="err" id="bk-msg" role="status" style="color:var(--sub);margin-top:10px"></p>
+<button class="text wide" data-close style="justify-content:center">閉じる</button>
+</dialog>
+
+<script src="app.js"></script>
+</body>
+</html>
