@@ -13,10 +13,11 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const ICON={play:'<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M5 2.6v12.8c0 .5.5.8.9.5l9.6-6.4a.6.6 0 0 0 0-1L5.9 2.1a.6.6 0 0 0-.9.5z"/></svg>',stop:'<svg viewBox="0 0 18 18" aria-hidden="true"><rect x="3.5" y="3.5" width="11" height="11" rx="2"/></svg>'};
 
 /* base = 最後に同期した内容, ops = まだ送れていない操作。画面は両方を重ねたもの。
-   同期しない設定のときは、操作をそのまま base に取り込む */
-let base=store.get('base',null)??{acts:{},months:{},timer:{}}, shas=store.get('shas',{}), ops=store.get('ops',[]);
+   ログインしていないときは、操作をそのまま base に取り込む */
+let base=store.get('base',null)??{acts:{},months:{},timer:{}}, ops=store.get('ops',[]);
 let cfg=store.get('cfg',null), st, acts=[], sessions=[], total={}, byDay={};
-let etag='', state='', busy=false, again=false, retry=0, lastSync=0, old=new Map(), gen=0;
+let state='', busy=false, retry=0, fresh=false, gen=0, seen=0, skip=store.get('skip',false);
+if(cfg&&!cfg.uid)cfg=null; /* 鍵を使っていた版の設定は捨てる。記録は残る */
 let sel=store.get('sel',null), filter='', day=key(Date.now()), tab='timer';
 
 const put=(x,id,v)=>{const m=key(v?v.s:x.s).slice(0,7);((st.months[m]??={}).s??={})[id]=v};
@@ -51,78 +52,53 @@ const sumOf=a=>{const r=live();return(total[a]||0)+(r?.a===a?r.e-r.s:0)};
 const dayOf=(k,a)=>{const r=live(),d={...byDay[k]};if(r){const t={};count(r,{},t);for(const i in t[k])d[i]=(d[i]||0)+t[k][i]}return a?d[a]||0:d};
 
 /* 保存 */
-const keep=()=>{store.set('base',base);store.set('shas',shas);store.set('ops',ops)};
+const keep=()=>{store.set('base',base);store.set('ops',ops)};
 function act(...o){ops.push(...o);derive();if(!cfg){base=st;ops=[]}keep();draw();sync()}
 
-/* GitHubの非公開リポジトリとの同期。acts.json, timer.json, 2027-01.json のように分けて置く */
-const api=(p,o={})=>fetch('https://api.github.com/repos/'+cfg.repo+p,{cache:'no-store',...o,headers:{Authorization:'Bearer '+cfg.tok,'X-GitHub-Api-Version':'2022-11-28',Accept:'application/vnd.github+json',...o.headers}});
-const fail=s=>Object.assign(new Error('http '+s),{status:s});
-const files=x=>({...Object.fromEntries(Object.entries(x.months).map(([m,v])=>[m+'.json',v])),'acts.json':x.acts,'timer.json':x.timer});
-const b64=s=>{let o='';for(const c of new TextEncoder().encode(s))o+=String.fromCharCode(c);return btoa(o)};
-const MONTH=/^\d{4}-\d\d\.json$/;
-async function pull(g){
-  const r=await api('/contents/',{headers:etag?{'If-None-Match':etag}:{}});
-  if(r.status===304)return;
-  let list=[];
-  if(r.status===404){if(!(await api('')).ok)throw fail(404)}else if(!r.ok)throw fail(r.status);else list=await r.json();
-  const want=list.filter(f=>f.name==='acts.json'||f.name==='timer.json'||MONTH.test(f.name)).filter(f=>f.sha!==shas[f.name]&&!((old.get(f.sha)??0)>Date.now()));
-  const got=await Promise.all(want.map(async f=>{const b=await api('/git/blobs/'+f.sha,{headers:{Accept:'application/vnd.github.raw+json'}});if(!b.ok)throw fail(b.status);return[f,await b.json()]}));
-  if(g!==gen)return;
-  for(const [f,v] of got){
-    if(f.name==='acts.json')base.acts=v;else if(f.name==='timer.json')base.timer=v;else base.months[f.name.slice(0,7)]=v;
-    shas[f.name]=f.sha;
-  }
-  etag=[...old.values()].some(t=>t>Date.now())?'':r.headers.get('ETag')||'';
-}
-async function push(g){
-  const n=ops.length;derive();
-  const next=structuredClone(st),A=files(next),B=files(base);
-  for(const f of Object.keys(A).sort()){
-    const body=JSON.stringify(A[f]);if(body===JSON.stringify(B[f]??{}))continue;
-    const r=await api('/contents/'+f,{method:'PUT',keepalive:body.length<40000,body:JSON.stringify({message:f.slice(0,-5),content:b64(body),...(shas[f]?{sha:shas[f]}:{})})});
-    if(!r.ok)throw fail(r.status);
-    const sha=(await r.json()).content.sha;if(g!==gen)return;
-    if(shas[f])old.set(shas[f],Date.now()+60e3);old.delete(sha);shas[f]=sha;etag='';
-    if(f==='acts.json')base.acts=A[f];else if(f==='timer.json')base.timer=A[f];else base.months[f.slice(0,7)]=A[f];
-    keep();
-  }
-  ops.splice(0,n);
-}
+/* サーバーには acts, timer, 2027-01 のように分けて置く。書き込みは、最新の内容を読んでから操作を重ねる */
+const month=t=>key(t).slice(0,7);
+const pack=x=>({...x.months,acts:x.acts,timer:x.timer});
+const unpack=d=>{const {acts={},timer={},...months}=d;return{acts,timer,months}};
 let timer=0;
 async function sync(){
-  if(!cfg)return;if(busy){again=true;return}
-  busy=true;clearTimeout(timer);const g=gen;let wait=15000;
-  if(state!=='ok')state=state||'busy';
+  if(!cfg||busy||!ops.length||!cloud.ready)return;
+  busy=true;clearTimeout(timer);const g=gen,v=seen,n=ops.length,mine=ops.slice(0,n);
+  const names=[...new Set(['acts','timer',...mine.flatMap(o=>o.m?[o.m]:o.s?[month(o.s)]:[])])];
   try{
-    for(let i=0;;i++){
-      try{await pull(g);if(g!==gen)break;if(ops.length)await push(g);break}
-      catch(e){if((e.status===409||e.status===422)&&i<4){etag='';old.clear();await new Promise(r=>setTimeout(r,700*(i+1)));continue}throw e}
-    }
-    if(g===gen){state='ok';retry=0;lastSync=Date.now()}
-  }catch(e){
-    if(g===gen){state=e.status===401?'key':e.status===404?'repo':e.status===403&&ops.length?'perm':'wait';etag='';wait=Math.min(300e3,5000*2**retry++)}
-  }
+    const now=await cloud.commit(cfg.uid,names,d=>d.timer?.on?month(d.timer.s):null,d=>{
+      const before=unpack(d);st=structuredClone(before);mine.forEach(apply);
+      const a=pack(st),out={};for(const k in a)if(JSON.stringify(a[k])!==JSON.stringify(d[k]??{}))out[k]=a[k];
+      derive();return{out,all:a};
+    });
+    if(g===gen){if(v===seen)base=unpack({...pack(base),...now});ops.splice(0,n);state='ok';retry=0}
+  }catch(e){if(g===gen){state=/permission|unauth/.test(e?.code)?'login':'wait';timer=setTimeout(sync,Math.min(300e3,4000*2**retry++))}}
   busy=false;if(g===gen){keep();derive();draw()}
-  if(again){again=false;sync()}else timer=setTimeout(()=>{if(!document.hidden||ops.length)sync()},wait);
+  if(ops.length&&state==='ok')sync();
 }
-/* 手元の内容を「操作」に直す。同期を始めるときと、バックアップの読み込みに使う */
+function onData(g,d){
+  if(g!==gen)return;
+  seen++;base=unpack(d);fresh=true;if(!ops.length||state==='login')state='ok';
+  keep();derive();draw();sync();
+}
+/* ログイン状態が決まったとき、変わったときに呼ばれる */
+function onUser(u){
+  if(!u){if(cfg){state='login';draw()}return}
+  if(cfg?.uid!==u.uid){
+    if(!cfg)ops=toOps(st);else ops=[];
+    base={acts:{},months:{},timer:{}};cfg={uid:u.uid,mail:u.email||''};store.set('cfg',cfg);fresh=false;keep();
+  }
+  gen++;const g=gen;busy=false;state=state==='ok'?'ok':'busy';
+  cloud.listen(u.uid,d=>onData(g,d),()=>{if(g===gen){state='login';draw()}});
+  derive();draw();sync();
+}
+
+/* 手元の内容を「操作」に直す。ログインしたときと、バックアップの読み込みに使う */
 function toOps(x){
   const o=Object.entries(x.acts).map(([id,v])=>({k:'act',id,v}));
   for(const [m,v] of Object.entries(x.months))for(const [id,s] of Object.entries(v.s??{}))o.push({k:'ses',m,id,v:s});
   if(x.timer?.on)o.push({k:'start',id:x.timer.id,a:x.timer.a,s:x.timer.s});
   return o;
 }
-async function connect(repo,tok){
-  const was=cfg;gen++;cfg={repo,tok};let r;
-  try{r=await api('')}catch{cfg=was;return'GitHubに接続できません。通信状態を確認してください。'}
-  const d=r.ok?await r.json():null;
-  const m=r.status===401?'鍵が正しくないか、期限が切れています。':!d?'この鍵では記録を開けません。鍵を作るときに '+repo+' を選んだか確認してください。':!d.private?'このリポジトリは公開されています。記録用には非公開のものを使ってください。':'';
-  if(m){cfg=was;return m}
-  ops=toOps(st);base={acts:{},months:{},timer:{}};shas={};etag='';old.clear();state='busy';retry=0;
-  store.set('cfg',cfg);keep();busy=false;await sync();
-  return state==='perm'?'鍵に書き込みの権限がありません。ContentsをRead and writeにしてください。':'';
-}
-
 /* 操作 */
 function stopOps(now){const t=st.timer;if(!t.on)return[];const o=[];if(now-t.s>=1000)o.push({k:'ses',m:key(t.s).slice(0,7),id:t.id,v:{a:t.a,s:t.s,e:now}});o.push({k:'stop',id:t.id,e:now});return o}
 function toggle(a){
@@ -133,15 +109,14 @@ function toggle(a){
 
 /* 表示 */
 const text=(id,v)=>{const e=$(id);if(e.textContent!==v)e.textContent=v};
-const SYNC={ok:'接続済み',busy:'接続中',wait:'未接続',key:'鍵の期限切れ',repo:'記録が見つかりません',perm:'鍵の権限が不足'};
 const name=a=>acts.find(x=>x.id===a)?.name??'';
-let listHtml='',urlMsg='';
+let listHtml='';
 function draw(){
-  const bad=cfg&&(['key','repo','perm'].includes(state)||state==='wait'&&ops.length);
-  const msg=urlMsg?urlMsg:!bad?'':state==='wait'?'オフラインです。接続が戻ると自動で保存します。':'記録を保存先に送れていません。「スマホとPCで使う」で接続を解除し、鍵を作り直してください。';
+  const load=cfg&&!fresh&&!acts.length,ask=!cfg&&!acts.length&&!skip&&cloud.on;
+  const msg=cfg&&state==='login'?'ログインの期限が切れました。「アカウント」からログインし直してください。':load?'記録を読み込んでいます':cfg&&state==='wait'&&ops.length?'オフラインです。接続が戻ると自動で保存します。':'';
   text('note',msg);$('note').hidden=!msg;
-  text('sync',cfg?SYNC[state]||'':'この端末だけに保存');
-  $('first').hidden=!!acts.length;$('work').hidden=!acts.length;
+  text('sync',cfg?cfg.mail:'ログインしていません');
+  $('login').hidden=!ask;$('first').hidden=!!acts.length||load||ask;$('work').hidden=!acts.length;
   $('p-timer').hidden=tab!=='timer';$('p-log').hidden=tab!=='log';
   if($('d-set').open)drawSet();
   if(acts.length){
@@ -264,41 +239,24 @@ $('f-long').onsubmit=e=>{e.preventDefault();const t=st.timer;if(!t.on||t.id!==$(
   const n=new Date($('long-e').value).getTime(),m=!n?'時刻を入力してください。':n<=t.s?'開始より後の時刻にしてください。':n>Date.now()+60e3?'未来の時刻は指定できません。':'';
   err('f-long',m);if(m)return;$('d-long').close();act(...stopOps(Math.min(n,Date.now())))};
 
-/* 専用URL: #k=鍵 を付けたURLを開くだけで接続する。#以降はサーバーには送られない */
-const me=/^([^.]+)\.github\.io$/.exec(location.hostname)?.[1],REPO=(me??'me')+'/work-timer-data';
-const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
-const myURL=()=>location.origin+location.pathname+'#k='+cfg.tok;
-let shown='';
+/* アカウント */
 function drawSet(){
-  $('set-on').hidden=!cfg;$('f-set').hidden=!!cfg;
-  if(!cfg){$('qr').textContent=shown='';return}
-  text('set-info',(SYNC[state]||'')+(lastSync?'（最終更新 '+hm(lastSync)+'）':''));
-  if(shown!==cfg.tok){shown=cfg.tok;$('qr').innerHTML=qrSVG(myURL())}
+  const on=cfg&&state!=='login';$('set-on').hidden=!cfg;$('set-no').hidden=!!on||!cloud.on;
+  if(cfg){text('set-mail',cfg.mail);text('set-info',state==='login'?'ログインの期限が切れています。':ops.length?'未送信の記録があります。':'記録は保存されています。')}
 }
-for(const b of document.querySelectorAll('[data-set]'))b.onclick=()=>{
-  err('f-set','');text('bk-msg','');text('set-repo',REPO.split('/')[1]);text('set-copy','URLをコピー');
-  $('tok-link').href='https://github.com/settings/personal-access-tokens/new?name=work-timer&description=work-timer&contents=write&expires_in=366'+(me?'&target_name='+me:'');
-  drawSet();$('d-set').showModal();
+for(const b of document.querySelectorAll('[data-set]'))b.onclick=()=>{loginErr('');text('bk-msg','');drawSet();$('d-set').showModal()};
+function loginErr(m){err('login',m);const e=$('d-set').querySelector('[role=alert]');e.textContent=m;e.hidden=!m}
+for(const b of document.querySelectorAll('[data-login]'))b.onclick=async()=>{
+  loginErr('');if(!cloud.ready){loginErr('準備中です。通信状態を確認して、もう一度押してください。');cloud.start(onUser);return}
+  try{await cloud.login();if($('d-set').open)$('d-set').close()}
+  catch(e){if(!/popup-closed|cancelled-popup/.test(e?.code))loginErr(/popup-blocked/.test(e?.code)?'ログイン画面がブロックされました。ポップアップを許可してください。':'ログインできませんでした。時間をおいてもう一度お試しください。')}
 };
-$('f-set').onsubmit=async e=>{e.preventDefault();
-  const tok=$('set-tok').value.trim();if(!/^\w+$/.test(tok)){err('f-set','鍵を貼り付けてください。');return}
-  $('set-go').disabled=true;text('set-go','接続中');const m=await connect(REPO,tok);$('set-go').disabled=false;text('set-go','専用URLを作る');
-  if(m){if(state==='perm')disconnect();err('f-set',m)}else{$('set-tok').value='';urlMsg='';keepHash();derive();draw()}};
-$('set-copy').onclick=async()=>{try{await navigator.clipboard.writeText(myURL());text('set-copy','コピーしました')}catch{text('set-copy','コピーできません')}};
-/* iPhoneは「ホーム画面に追加」したときに保存領域が分かれるので、URLに鍵を残して引き継ぐ。ほかの端末では消す */
-function keepHash(){history.replaceState(null,'',ios&&cfg?'#k='+cfg.tok:location.pathname)}
-async function fromURL(){
-  const tok=/^#k=(\w+)$/.exec(location.hash)?.[1];if(!tok)return;
-  if(cfg?.tok===tok){keepHash();return}
-  urlMsg='記録を開いています';draw();
-  const m=await connect(REPO,tok);if(state==='perm')disconnect();
-  urlMsg=m;if(!m)keepHash();derive();draw();
-}
-addEventListener('hashchange',fromURL);
-if(!ios){const l=document.createElement('link');l.rel='manifest';l.href='manifest.webmanifest';document.head.append(l)}
-
-function disconnect(){derive();gen++;cfg=null;state='';base=st;ops=[];shas={};etag='';clearTimeout(timer);busy=false;store.set('cfg',null);keep();derive();draw()}
-$('set-off').onclick=()=>{disconnect();keepHash();drawSet()};
+$('skip').onclick=()=>{skip=true;store.set('skip',true);draw()};
+$('set-off').onclick=async()=>{
+  if(ops.length){loginErr('未送信の記録があります。通信できる状態で、送信が終わってからログアウトしてください。');sync();return}
+  gen++;cfg=null;store.set('cfg',null);base={acts:{},months:{},timer:{}};ops=[];state='';fresh=false;skip=false;store.set('skip',false);keep();derive();
+  $('d-set').close();show('timer');try{await cloud.logout()}catch{}
+};
 $('bk-out').onclick=()=>{const u=URL.createObjectURL(new Blob([JSON.stringify({app:'work-timer',v:1,...st})],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download='作業タイマー-'+key(Date.now())+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),9000)};
 $('bk-in').onclick=()=>$('bk-file').click();
 $('bk-file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
@@ -314,10 +272,11 @@ setInterval(()=>{
   if(document.hidden)return;const m=Math.floor(Date.now()/60e3);if(tab==='timer'&&acts.length)tick();
   if(m!==minute){if(tab==='log')drawLog();checkLong()}minute=m},250);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){draw();sync();checkLong()}});
-addEventListener('online',()=>{retry=0;sync()});
-addEventListener('storage',e=>{if(/^wt-(base|ops|cfg)$/.test(e.key)&&!busy){base=store.get('base',base);shas=store.get('shas',shas);ops=store.get('ops',ops);cfg=store.get('cfg',null);derive();draw()}});
+addEventListener('online',()=>{retry=0;cloud.start(onUser);sync()});
+addEventListener('storage',e=>{if(/^wt-(base|ops|cfg)$/.test(e.key)&&!busy){base=store.get('base',base);ops=store.get('ops',ops);cfg=store.get('cfg',null);derive();draw()}});
 
-derive();draw();fromURL();sync();
+derive();draw();cloud.start(onUser);
+try{localStorage.removeItem('wt-shas')}catch{}
 navigator.storage?.persist?.();
 if('serviceWorker' in navigator&&location.protocol==='https:'||location.hostname==='127.0.0.1')navigator.serviceWorker.register('sw.js');
 }
