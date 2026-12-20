@@ -16,7 +16,7 @@ const ICON={play:'<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M5 2.6v12
    ログインしていないときは、操作をそのまま base に取り込む */
 let base=store.get('base',null)??{acts:{},months:{},timer:{}}, ops=store.get('ops',[]);
 let cfg=store.get('cfg',null), st, acts=[], sessions=[], total={}, byDay={};
-let state='', busy=false, retry=0, fresh=false, gen=0, seen=0, skip=store.get('skip',false);
+let state='', busy=false, retry=0, fresh=false, gen=0, seen=0;
 if(cfg&&!cfg.uid)cfg=null; /* 鍵を使っていた版の設定は捨てる。記録は残る */
 let lastRun='';
 let sel=store.get('sel',null), filter='', day=key(Date.now()), tab='timer';
@@ -114,12 +114,11 @@ const text=(id,v)=>{const e=$(id);if(e.textContent!==v)e.textContent=v};
 const name=a=>acts.find(x=>x.id===a)?.name??'';
 let listHtml='';
 function draw(){
-  const load=cfg&&!fresh&&!acts.length,ask=!cfg&&!acts.length&&!skip&&cloud.on;
-  const msg=cfg&&state==='login'?'ログインの期限が切れました。「アカウント」からログインし直してください。':load?'記録を読み込んでいます':cfg&&state==='wait'&&ops.length?'オフラインです。接続が戻ると自動で保存します。':'';
+  const load=cfg&&!fresh&&!acts.length,ask=cloud.on&&(!cfg||state==='login');
+  const msg=load&&!ask?'記録を読み込んでいます':cfg&&state==='wait'&&ops.length?'オフラインです。接続が戻ると自動で保存します。':'';
   text('note',msg);$('note').hidden=!msg;
-  $('login').hidden=!ask;$('first').hidden=!!acts.length||load||ask;$('work').hidden=!acts.length;
+  $('login').hidden=!ask;$('first').hidden=!!acts.length||load||ask;$('work').hidden=!acts.length||ask;
   $('p-timer').hidden=tab!=='timer';$('p-log').hidden=tab!=='log';
-  if($('d-set').open)drawSet();
   if(acts.length){
     const html=acts.map(a=>`<li data-id="${esc(a.id)}"><button class="pick"><span><b>${esc(a.name)}</b><small></small></span><span class="bar"><i></i></span></button><button class="play"></button></li>`).join('');
     if(html!==listHtml)$('list').innerHTML=listHtml=html;
@@ -242,28 +241,17 @@ $('f-long').onsubmit=e=>{e.preventDefault();const t=st.timer;if(!t.on||t.id!==$(
   err('f-long',m);if(m)return;$('d-long').close();act(...stopOps(Math.min(n,Date.now())))};
 
 /* アカウント */
-function drawSet(){
-  const on=cfg&&state!=='login';$('set-on').hidden=!cfg;$('set-no').hidden=!!on||!cloud.on;
-  if(cfg){text('set-mail',cfg.mail);text('set-info',state==='login'?'ログインの期限が切れています。':ops.length?'未送信の記録があります。':'記録は保存されています。')}
-}
-for(const b of document.querySelectorAll('[data-set]'))b.onclick=()=>{loginErr('');text('bk-msg','');drawSet();$('d-set').showModal()};
-function loginErr(m){err('login',m);const e=$('d-set').querySelector('[role=alert]');e.textContent=m;e.hidden=!m}
+function loginErr(m){err('login',m)}
 for(const b of document.querySelectorAll('[data-login]'))b.onclick=async()=>{
   loginErr('');if(!cloud.ready){loginErr('準備中です。通信状態を確認して、もう一度押してください。');cloud.start(onUser);return}
-  try{await cloud.login();if($('d-set').open)$('d-set').close()}
+  try{await cloud.login()}
   catch(e){if(!/popup-closed|cancelled-popup/.test(e?.code))loginErr(/popup-blocked/.test(e?.code)?'ログイン画面がブロックされました。ポップアップを許可してください。':'ログインできませんでした。時間をおいてもう一度お試しください。')}
 };
-$('skip').onclick=()=>{skip=true;store.set('skip',true);draw()};
-$('set-off').onclick=async()=>{
-  if(ops.length){loginErr('未送信の記録があります。通信できる状態で、送信が終わってからログアウトしてください。');sync();return}
-  gen++;cfg=null;store.set('cfg',null);base={acts:{},months:{},timer:{}};ops=[];state='';fresh=false;skip=false;store.set('skip',false);keep();derive();
-  $('d-set').close();show('timer');try{await cloud.logout()}catch{}
+$('logout').onclick=async()=>{
+  if(ops.length){text('note','まだ保存できていない記録があります。通信できる状態で、もう一度押してください。');$('note').hidden=false;scrollTo(0,0);sync();return}
+  gen++;cfg=null;store.set('cfg',null);base={acts:{},months:{},timer:{}};ops=[];state='';fresh=false;keep();derive();
+  show('timer');try{await cloud.logout()}catch{}
 };
-$('bk-out').onclick=()=>{const u=URL.createObjectURL(new Blob([JSON.stringify({app:'work-timer',v:1,...st})],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download='作業タイマー-'+key(Date.now())+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),9000)};
-$('bk-in').onclick=()=>$('bk-file').click();
-$('bk-file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
-  try{const x=JSON.parse(await f.text());if(x.app!=='work-timer'||!x.acts||!x.months)throw 0;const o=toOps({acts:x.acts,months:x.months});act(...o);text('bk-msg','読み込みました。')}
-  catch{text('bk-msg','このファイルは読み込めません。書き出したバックアップを選んでください。')}};
 
 /* PC: スペースキーで開始と停止 */
 addEventListener('keydown',e=>{if(e.code!=='Space'||e.repeat||tab!=='timer'||!sel||document.querySelector('dialog[open]')||e.target.closest?.('button,input,select,a'))return;e.preventDefault();toggle(sel)});

@@ -69,15 +69,13 @@ h2{font-size:16px;font-weight:600}
 .live .play{background:var(--go);color:var(--on)}
 
 .wide{width:100%;display:flex;justify-content:space-between;gap:12px;align-items:center;padding:0;min-height:56px}#first .wide{justify-content:center}
-#login{max-width:420px;margin:12vh auto 0;text-align:center}#login img{border-radius:17px}#login h1{font-size:26px;margin:20px 0 8px}#login p{color:var(--sub);margin-bottom:36px}#login .text{margin-top:12px}#login .err{color:var(--bad);margin-top:12px}.main:disabled{opacity:.5;cursor:default}
-#set-mail{font-size:16px;color:var(--ink);overflow-wrap:anywhere}#set-no .main{margin-top:16px}#d-set>.err{margin-top:12px}
+#login{max-width:420px;margin:12vh auto 0;text-align:center}#login img{border-radius:17px}#login h1{font-size:26px;margin:20px 0 8px}#login p{color:var(--sub);margin-bottom:36px}#login .err{color:var(--bad);margin-top:12px}.main:disabled{opacity:.5;cursor:default}
 #sums{display:grid;gap:18px;padding:16px 0 36px}#sums span{display:flex}#sums div>span:first-child{justify-content:space-between;gap:12px;font-size:14px;margin-bottom:6px;align-items:baseline}#sums b{font-weight:500;font-size:16px;white-space:nowrap}#sums em{font-style:normal;color:var(--sub);font-size:14px;font-weight:400}#sums .bar i{flex:none;border-radius:0}.bar .over{background:var(--l5)!important}
 .more{display:block;margin:8px auto 0}
 #pace{font-size:14px;color:var(--sub);margin-top:16px}#pace:empty{display:none}
 #span{max-width:none;margin:16px 0 36px;text-align:left}#span dd{font-size:clamp(15px,4.4vw,20px);white-space:nowrap}
 dialog p,dialog li{font-size:14px;color:var(--sub)}dialog a{color:var(--go)}
 dialog ol{margin:0 0 18px;padding-left:1.4em;display:grid;gap:8px}
-#d-set h2:not(:first-child){font-size:16px;margin:28px 0 10px}#d-set .acts{margin-top:12px}
 #first{max-width:420px;margin:6vh auto 0}#first h1{font-size:26px;line-height:1.35;margin-bottom:28px}
 form{display:grid;gap:18px}
 label{display:grid;gap:6px;font-size:14px;color:var(--sub)}
@@ -139,7 +137,6 @@ nav [aria-selected=true]{border-color:var(--ink)}
 <h1>作業タイマー</h1>
 <p>ログインすると、スマホでもPCでも同じ記録を使えます。</p>
 <button class="main" data-login>Googleでログイン</button>
-<button class="text" id="skip">ログインせずに使う</button>
 <p class="err" role="alert" hidden></p>
 </div>
 <div id="first" hidden>
@@ -175,7 +172,7 @@ nav [aria-selected=true]{border-color:var(--ink)}
 <div class="head" style="margin-top:36px"><h2 style="line-height:44px">期間</h2></div>
 <dl id="span"><div><dt>今週</dt><dd id="r-w"></dd></div><div><dt>今月</dt><dd id="r-m"></dd></div><div><dt>今年</dt><dd id="r-y"></dd></div></dl>
 <div class="head"><h2 style="line-height:44px">累計</h2></div><div id="sums"></div>
-<button class="text more" data-set>バックアップとログアウト</button>
+<button class="text more" id="logout">ログアウト</button>
 </section>
 </main>
 
@@ -205,16 +202,6 @@ nav [aria-selected=true]{border-color:var(--ink)}
 <p class="err" role="alert" hidden></p>
 <div class="acts"><button type="button" id="long-go">まだ続けている</button><button class="ok">この時刻で停止</button></div>
 </form></dialog>
-
-<dialog id="d-set" aria-labelledby="set-h"><h2 id="set-h">アカウント</h2>
-<div id="set-on"><p id="set-mail"></p><p id="set-info"></p><div class="acts"><button id="set-off">ログアウト</button></div></div>
-<div id="set-no"><p>ログインすると、スマホでもPCでも同じ記録を使えます。今の記録も引き継がれます。</p><button class="main" data-login>Googleでログイン</button></div>
-<p class="err" role="alert" hidden></p>
-<h2>バックアップ</h2><p>すべての作業と記録を1つのファイルに保存します。読み込むと、今の記録に足されます。</p>
-<div class="acts"><button id="bk-out">書き出す</button><button id="bk-in">読み込む</button></div><input type="file" id="bk-file" accept=".json,application/json" hidden>
-<p class="err" id="bk-msg" role="status" style="color:var(--sub);margin-top:10px"></p>
-<button class="text wide" data-close style="justify-content:center">閉じる</button>
-</dialog>
 
 <script src="config.js"></script>
 <script src="cloud.js"></script>
