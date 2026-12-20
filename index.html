@@ -72,6 +72,7 @@ h2{font-size:16px;font-weight:600}
 #login{max-width:420px;margin:12vh auto 0;text-align:center}#login img{border-radius:17px}#login h1{font-size:26px;margin:20px 0 8px}#login p{color:var(--sub);margin-bottom:36px}#login .text{margin-top:12px}#login .err{color:var(--bad);margin-top:12px}.main:disabled{opacity:.5;cursor:default}
 #set-mail{font-size:16px;color:var(--ink);overflow-wrap:anywhere}#set-no .main{margin-top:16px}#d-set>.err{margin-top:12px}
 #sums{display:grid;gap:18px;padding:16px 0 36px}#sums span{display:flex}#sums div>span:first-child{justify-content:space-between;gap:12px;font-size:14px;margin-bottom:6px;align-items:baseline}#sums b{font-weight:500;font-size:16px;white-space:nowrap}#sums em{font-style:normal;color:var(--sub);font-size:14px;font-weight:400}#sums .bar i{flex:none;border-radius:0}.bar .over{background:var(--l5)!important}
+.more{display:block;margin:8px auto 0}
 #pace{font-size:14px;color:var(--sub);margin-top:16px}#pace:empty{display:none}
 #span{max-width:none;margin:16px 0 36px;text-align:left}#span dd{font-size:clamp(15px,4.4vw,20px);white-space:nowrap}
 dialog p,dialog li{font-size:14px;color:var(--sub)}dialog a{color:var(--go)}
@@ -160,7 +161,7 @@ nav [aria-selected=true]{border-color:var(--ink)}
 <button class="main" id="go"></button>
 <p id="pace"></p>
 </div>
-<div><div class="head"><h2>作業</h2><button class="text" id="add">追加</button></div><ul id="list"></ul><button class="text wide" data-set><span>アカウント</span><span id="sync"></span></button></div>
+<div><div class="head"><h2>作業</h2><button class="text" id="add">追加</button></div><ul id="list"></ul></div>
 </div>
 </section>
 
@@ -174,6 +175,7 @@ nav [aria-selected=true]{border-color:var(--ink)}
 <div class="head" style="margin-top:36px"><h2 style="line-height:44px">期間</h2></div>
 <dl id="span"><div><dt>今週</dt><dd id="r-w"></dd></div><div><dt>今月</dt><dd id="r-m"></dd></div><div><dt>今年</dt><dd id="r-y"></dd></div></dl>
 <div class="head"><h2 style="line-height:44px">累計</h2></div><div id="sums"></div>
+<button class="text more" data-set>バックアップとログアウト</button>
 </section>
 </main>
 

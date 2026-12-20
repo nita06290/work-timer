@@ -117,7 +117,6 @@ function draw(){
   const load=cfg&&!fresh&&!acts.length,ask=!cfg&&!acts.length&&!skip&&cloud.on;
   const msg=cfg&&state==='login'?'ログインの期限が切れました。「アカウント」からログインし直してください。':load?'記録を読み込んでいます':cfg&&state==='wait'&&ops.length?'オフラインです。接続が戻ると自動で保存します。':'';
   text('note',msg);$('note').hidden=!msg;
-  text('sync',cfg?cfg.mail:'ログインしていません');
   $('login').hidden=!ask;$('first').hidden=!!acts.length||load||ask;$('work').hidden=!acts.length;
   $('p-timer').hidden=tab!=='timer';$('p-log').hidden=tab!=='log';
   if($('d-set').open)drawSet();
