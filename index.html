@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#111312" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#121115" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="作業タイマー">
 <link rel="icon" href="icons/icon-192.png">
@@ -18,10 +18,10 @@
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;
---bg:light-dark(#fff,#111312);--ink:light-dark(#161817,#f0f2f1);--sub:light-dark(#686d6a,#9ba19e);
---line:light-dark(#e6e8e7,#2a2d2b);--fill:light-dark(#f3f4f3,#1c1f1d);--pop:light-dark(#fff,#1c1f1d);
---go:light-dark(#187a43,#3fb56f);--on:light-dark(#fff,#08150d);--bad:light-dark(#c0322b,#ff7b72);
---l0:light-dark(#ebedec,#222523);--l1:light-dark(#bfe5cd,#17402a);--l2:light-dark(#86cca1,#1f6540);--l3:light-dark(#46a96e,#2b8f58);--l4:light-dark(#187a43,#45bd77);--l5:light-dark(#0a4826,#93e8b4)}
+--bg:light-dark(#fff,#121115);--ink:light-dark(#17161a,#f1f0f4);--sub:light-dark(#6a6870,#9e9ba6);
+--line:light-dark(#e7e6ea,#2b2a30);--fill:light-dark(#f3f2f6,#1e1d22);--pop:light-dark(#fff,#1e1d22);
+--go:light-dark(#5b34c8,#a98bff);--on:light-dark(#fff,#140b2e);--bad:light-dark(#c0322b,#ff7b72);
+--l0:light-dark(#ecebef,#232227);--l1:light-dark(#e2d9fb,#2c2347);--l2:light-dark(#c0aef5,#43317a);--l3:light-dark(#9474ea,#6446c2);--l4:light-dark(#6239d6,#8d6cf0);--l5:light-dark(#3a1d93,#c3b0ff)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -45,10 +45,10 @@ h1{font-size:20px;font-weight:600;overflow-wrap:anywhere}
 .text{min-height:44px;padding:0 12px;font-size:14px;color:var(--sub)}
 #cap{font-size:14px;color:var(--sub);margin-top:20px}
 #big{font-size:clamp(50px,15.4vw,92px);line-height:1.15;font-weight:500;letter-spacing:-.025em;white-space:nowrap}
-.bar{display:block;height:4px;border-radius:2px;background:var(--l0);overflow:hidden}
+.bar{display:block;height:6px;border-radius:3px;background:var(--l0);overflow:hidden}
 .bar i{display:block;height:100%;background:var(--go);border-radius:2px}
-#stage>.bar{margin:18px auto 0;max-width:420px}
-dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));max-width:420px;margin:20px auto 32px}
+#meter{max-width:420px;margin:18px auto 0}#pct{display:block;text-align:right;font-size:14px;font-weight:600;color:var(--go);margin-top:6px}
+dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));max-width:420px;margin:14px auto 32px}
 dt{font-size:13px;color:var(--sub)}dd{font-size:16px;font-weight:500}
 .main{height:56px;width:100%;max-width:420px;border-radius:28px;background:var(--go);color:var(--on);font-size:17px;font-weight:600;transition:transform .12s}
 .main:active{transform:scale(.98)}
@@ -61,7 +61,7 @@ h2{font-size:16px;font-weight:600}
 .pick{flex:1;text-align:left;padding:14px 0 16px;display:grid;gap:7px}
 .pick>span:first-child{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
 .pick b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pick small{font-size:14px;color:var(--sub);white-space:nowrap}
+.pick small{font-size:14px;color:var(--sub);white-space:nowrap}.pick small em{font-style:normal;font-weight:600;color:var(--ink);margin-left:8px}
 .sel b{font-weight:600}
 .live small{color:var(--go);font-weight:600}
 .play{width:44px;height:44px;border-radius:50%;background:var(--fill);display:grid;place-items:center;flex:none;color:var(--go)}
@@ -73,7 +73,7 @@ h2{font-size:16px;font-weight:600}
 #set-mail{font-size:16px;color:var(--ink);overflow-wrap:anywhere}#set-no .main{margin-top:16px}#d-set>.err{margin-top:12px}
 #sums{display:grid;gap:18px;padding:16px 0 36px}#sums span{display:flex}#sums div>span:first-child{justify-content:space-between;gap:12px;font-size:14px;margin-bottom:6px;align-items:baseline}#sums b{font-weight:500;font-size:16px;white-space:nowrap}#sums em{font-style:normal;color:var(--sub);font-size:14px;font-weight:400}#sums .bar i{flex:none;border-radius:0}.bar .over{background:var(--l5)!important}
 #pace{font-size:14px;color:var(--sub);margin-top:16px}#pace:empty{display:none}
-#span{max-width:none;margin:0 0 32px;text-align:left}#span dd{font-size:clamp(15px,4.4vw,20px);white-space:nowrap}
+#span{max-width:none;margin:16px 0 36px;text-align:left}#span dd{font-size:clamp(15px,4.4vw,20px);white-space:nowrap}
 dialog p,dialog li{font-size:14px;color:var(--sub)}dialog a{color:var(--go)}
 dialog ol{margin:0 0 18px;padding-left:1.4em;display:grid;gap:8px}
 #d-set h2:not(:first-child){font-size:16px;margin:28px 0 10px}#d-set .acts{margin-top:12px}
@@ -102,7 +102,7 @@ dialog h2{font-size:18px;margin-bottom:18px}
 #cells button:focus-visible{outline-offset:0}
 .v1{background:var(--l1)!important}.v2{background:var(--l2)!important}.v3{background:var(--l3)!important}.v4{background:var(--l4)!important}.v5{background:var(--l5)!important}
 #cells [aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--ink)}
-.key{display:flex;gap:4px;align-items:center;justify-content:flex-end;font-size:13px;color:var(--sub);margin:8px 0 24px}.key i{width:13px;height:13px;border-radius:3px}.key i:first-of-type{margin-left:5px}.key i:last-of-type{margin-right:5px}
+.key{display:flex;gap:4px;align-items:center;justify-content:flex-end;font-size:13px;color:var(--sub);margin:8px 0 12px}.key i{width:13px;height:13px;border-radius:3px}.key i:first-of-type{margin-left:5px}.key i:last-of-type{margin-right:5px}
 #sum{font-size:34px;font-weight:500;letter-spacing:-.02em;line-height:1.2;margin:16px 0 12px}
 #split{display:grid;gap:12px;padding:6px 0 20px}#split span{display:flex;justify-content:space-between;gap:12px;font-size:14px;margin-bottom:5px}
 #log{border-top:1px solid var(--line)}#log:empty{border:0}
@@ -155,7 +155,7 @@ nav [aria-selected=true]{border-color:var(--ink)}
 <header><h1 id="name"></h1><button class="text" id="edit">編集</button></header>
 <p id="cap">残り</p>
 <p id="big" role="timer" aria-live="off"></p>
-<span class="bar"><i id="prog"></i></span>
+<div id="meter"><span class="bar"><i id="prog"></i></span><span id="pct"></span></div>
 <dl><div><dt>今日</dt><dd id="s-day"></dd></div><div><dt id="l-sum">累計</dt><dd id="s-sum"></dd></div><div><dt>目標</dt><dd id="s-goal"></dd></div></dl>
 <button class="main" id="go"></button>
 <p id="pace"></p>
@@ -169,10 +169,11 @@ nav [aria-selected=true]{border-color:var(--ink)}
 <div id="heat"><div id="days" aria-hidden="true"><span></span><span>月</span><span></span><span>水</span><span></span><span>金</span><span></span></div>
 <div id="scr"><div id="months" aria-hidden="true"></div><div id="cells"></div></div></div>
 <p class="key" aria-hidden="true">少<i></i><i class="v1"></i><i class="v2"></i><i class="v3"></i><i class="v4"></i><i class="v5"></i>多</p>
-<dl id="span"><div><dt>今週</dt><dd id="r-w"></dd></div><div><dt>今月</dt><dd id="r-m"></dd></div><div><dt>今年</dt><dd id="r-y"></dd></div></dl>
-<div class="head"><h2 style="line-height:44px">累計</h2></div><div id="sums"></div>
 <div class="head"><h2 id="date"></h2><button class="text" id="addlog">記録を追加</button></div>
 <p id="sum"></p><div id="split"></div><ul id="log"></ul>
+<div class="head" style="margin-top:36px"><h2 style="line-height:44px">期間</h2></div>
+<dl id="span"><div><dt>今週</dt><dd id="r-w"></dd></div><div><dt>今月</dt><dd id="r-m"></dd></div><div><dt>今年</dt><dd id="r-y"></dd></div></dl>
+<div class="head"><h2 style="line-height:44px">累計</h2></div><div id="sums"></div>
 </section>
 </main>
 

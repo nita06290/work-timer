@@ -18,6 +18,7 @@ let base=store.get('base',null)??{acts:{},months:{},timer:{}}, ops=store.get('op
 let cfg=store.get('cfg',null), st, acts=[], sessions=[], total={}, byDay={};
 let state='', busy=false, retry=0, fresh=false, gen=0, seen=0, skip=store.get('skip',false);
 if(cfg&&!cfg.uid)cfg=null; /* 鍵を使っていた版の設定は捨てる。記録は残る */
+let lastRun='';
 let sel=store.get('sel',null), filter='', day=key(Date.now()), tab='timer';
 
 const put=(x,id,v)=>{const m=key(v?v.s:x.s).slice(0,7);((st.months[m]??={}).s??={})[id]=v};
@@ -40,6 +41,7 @@ function derive(){
   sessions=[];total={};byDay={};
   for(const [m,v] of Object.entries(st.months))for(const [id,x] of Object.entries(v.s||{}))if(x&&ok.has(x.a)&&x.e>x.s)sessions.push({id,m,a:x.a,s:x.s,e:x.e});
   for(const x of sessions)count(x,total,byDay);
+  const run=st.timer.on?st.timer.id:'';if(run&&run!==lastRun&&ok.has(st.timer.a))sel=st.timer.a;lastRun=run;
   if(!ok.has(sel))sel=st.timer.on?st.timer.a:acts[0]?.id??null;
   if(!ok.has(filter))filter='';
 }
@@ -126,11 +128,12 @@ function draw(){
   }
   if(tab==='log')drawLog();
 }
+const per=(t,g)=>(Math.floor(t/g*1000)/10).toFixed(1)+'%';
 function tick(){
   const a=acts.find(x=>x.id===sel);if(!a)return;
   const on=!!st.timer.on&&st.timer.a===a.id,t=sumOf(a.id),left=a.goal-t,pct=x=>Math.min(100,sumOf(x.id)/x.goal*100)+'%';
   text('name',a.name);text('cap',left>0?'残り':dur(a.goal)+'達成');text('big',clock(left>0?left:t));
-  $('prog').style.width=pct(a);
+  $('prog').style.width=pct(a);text('pct',per(t,a.goal));
   text('s-day',dur(dayOf(key(Date.now()),a.id)));text('l-sum',left>0?'累計':'達成後');text('s-sum',left>0?dur(t):'+'+dur(-left));text('s-goal',dur(a.goal));
   text('go',on?'停止':'開始');$('go').classList.toggle('run',on);
   text('pace',pace(a,left));
@@ -138,7 +141,7 @@ function tick(){
     const x=acts.find(x=>x.id===li.dataset.id),r=st.timer.on&&st.timer.a===x.id,l=x.goal-sumOf(x.id);
     li.className=(x.id===sel?'sel ':'')+(r?'live':'');
     li.querySelector('.pick').setAttribute('aria-pressed',x.id===sel);
-    li.querySelector('small').textContent=l>0?(r?clock(l):'残り '+dur(l)):'達成 '+(r?clock(x.goal-l):dur(x.goal-l));
+    const sm=li.querySelector('small');sm.textContent=l>0?(r?clock(l):'残り '+dur(l)):'達成 '+(r?clock(x.goal-l):dur(x.goal-l));const em=document.createElement('em');em.textContent=Math.floor((x.goal-l)/x.goal*100)+'%';sm.append(em);
     li.querySelector('.bar i').style.width=pct(x);
     const b=li.querySelector('.play'),s=r?'stop':'play';
     if(b.dataset.s!==s){b.dataset.s=s;b.innerHTML=ICON[s];b.setAttribute('aria-label',x.name+(r?'を停止':'を開始'))}
