@@ -7,6 +7,7 @@ const store={get(k,d){try{return JSON.parse(localStorage.getItem('wt-'+k))??d}ca
 const key=t=>{const d=new Date(t);return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())};
 const midnight=(t,add=0)=>{const d=new Date(t);return new Date(d.getFullYear(),d.getMonth(),d.getDate()+add).getTime()};
 const clock=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return Math.floor(s/3600)+':'+p2(Math.floor(s/60)%60)+':'+p2(s%60)};
+const hm2=ms=>{const m=Math.ceil(ms/60e3),h=Math.floor(m/60);return h?h+'h'+(m%60?' '+m%60+'m':''):m+'m'};
 const dur=ms=>{if(ms>0&&ms<60e3)return Math.floor(ms/1000)+'秒';const m=Math.floor(ms/60e3),h=Math.floor(m/60);return h?h+'時間'+(m%60?m%60+'分':''):m+'分'};
 const hm=t=>{const d=new Date(t);return d.getHours()+':'+p2(d.getMinutes())};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -159,9 +160,9 @@ function plan(a){
 const dueName=a=>{if(!a.due)return'年内';const [y,m,d]=a.due.split('-').map(Number);return(y!==new Date().getFullYear()?y+'年':'')+m+'月'+d+'日まで'};
 function pace(a){
   const p=plan(a);if(!p)return'';
-  if(p.past)return esc(dueName(a).replace('まで',''))+'の期限を過ぎています';
-  if(p.daily>24*H)return esc(dueName(a))+'に達成するには1日'+dur(p.daily)+'必要です';
-  return esc(dueName(a))+'に達成するには <b>1日'+dur(p.daily)+'</b><br>'+(p.rem>0?'今日はあと <b>'+dur(p.rem)+'</b>':'今日の分は達成しました');
+  if(p.past)return'<p>'+esc(dueName(a).replace('まで',''))+'の期限を過ぎています</p>';
+  const head=a.due?dueName(a).replace('まで','')+'達成に':'年内達成に';
+  return`<div><span>${esc(head)}</span><b>${hm2(p.daily)}<small>/日</small></b></div><div><span>今日のこり</span>`+(p.rem>0?`<b>${hm2(p.rem)}</b>`:'<b class="ok">達成</b>')+'</div>';
 }
 /* 今日の分を終えるには、いつまでに始める必要があるか。設定した時間を切ったら知らせる */
 function due(){

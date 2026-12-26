@@ -72,7 +72,10 @@ h2{font-size:16px;font-weight:600}
 #login{max-width:420px;margin:12vh auto 0;text-align:center}#login img{border-radius:17px}#login h1{font-size:26px;margin:20px 0 8px}#login p{color:var(--sub);margin-bottom:36px}#login .err{color:var(--bad);margin-top:12px}.main:disabled{opacity:.5;cursor:default}
 #sums{display:grid;gap:18px;padding:16px 0 36px}#sums span{display:flex}#sums div>span:first-child{justify-content:space-between;gap:12px;font-size:14px;margin-bottom:6px;align-items:baseline}#sums b{font-weight:500;font-size:16px;white-space:nowrap}#sums em{font-style:normal;color:var(--sub);font-size:14px;font-weight:400}#sums .bar i{flex:none;border-radius:0}.bar .over{background:var(--l5)!important}
 .more{display:block;margin:8px auto 0}
-#pace{font-size:14px;color:var(--sub);margin-top:16px;line-height:1.7}#pace:empty{display:none}#pace b{color:var(--ink);font-weight:600}
+#pace{display:grid;grid-template-columns:1fr 1fr;max-width:420px;margin:20px auto 0;border:1px solid var(--line);border-radius:14px;padding:14px 0}#pace:empty{display:none}
+#pace>div+div{border-left:1px solid var(--line)}#pace span{display:block;font-size:12px;color:var(--sub)}
+#pace b{display:block;font-size:22px;font-weight:600;letter-spacing:.01em;font-variant-numeric:tabular-nums;margin-top:2px}#pace b small{font-size:13px;font-weight:500;color:var(--sub);margin-left:2px}
+#pace b.ok{font-size:15px;line-height:33px;color:var(--go)}#pace p{grid-column:1/-1;font-size:14px;color:var(--sub)}
 #alert{grid-column:1/-1;width:100%;display:flex;gap:12px;align-items:center;justify-content:space-between;text-align:left;background:var(--l1);color:var(--ink);border-radius:14px;padding:12px 16px;margin-bottom:12px;font-size:14px;line-height:1.5}
 #alert span:last-child{flex:none;background:var(--go);color:var(--on);border-radius:18px;padding:0 16px;line-height:36px;font-weight:600}
 #span{max-width:none;margin:16px 0 36px;text-align:left}#span dd{font-size:clamp(15px,4.4vw,20px);white-space:nowrap}
@@ -159,7 +162,7 @@ nav [aria-selected=true]{border-color:var(--ink)}
 <div id="meter"><span class="bar"><i id="prog"></i></span><span id="pct"></span></div>
 <dl><div><dt>今日</dt><dd id="s-day"></dd></div><div><dt id="l-sum">累計</dt><dd id="s-sum"></dd></div><div><dt>目標</dt><dd id="s-goal"></dd></div></dl>
 <button class="main" id="go"></button>
-<p id="pace"></p>
+<div id="pace"></div>
 </div>
 <div><div class="head"><h2>作業</h2><button class="text" id="add">追加</button></div><ul id="list"></ul></div>
 </div>
