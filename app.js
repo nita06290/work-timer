@@ -36,7 +36,7 @@ function apply(o){
 function derive(){
   st=structuredClone(base);ops.forEach(apply);
   if(st.timer.on&&(has(st.months,st.timer.id,st.timer.s)||!st.acts[st.timer.a]||st.acts[st.timer.a].del))st.timer={on:false};
-  acts=Object.entries(st.acts).filter(([,a])=>!a.del).map(([id,a])=>({id,name:String(a.name),goal:+a.goal||0,at:a.at||0})).sort((a,b)=>a.at-b.at);
+  acts=Object.entries(st.acts).filter(([,a])=>!a.del).map(([id,a])=>({id,name:String(a.name),goal:+a.goal||0,at:a.at||0,due:/^\d{4}-\d\d-\d\d$/.test(a.due)?a.due:'',warn:+a.warn||0})).sort((a,b)=>a.at-b.at);
   const ok=new Set(acts.map(a=>a.id));
   sessions=[];total={};byDay={};
   for(const [m,v] of Object.entries(st.months))for(const [id,x] of Object.entries(v.s||{}))if(x&&ok.has(x.a)&&x.e>x.s)sessions.push({id,m,a:x.a,s:x.s,e:x.e});
@@ -122,7 +122,7 @@ function draw(){
   if(acts.length){
     const html=acts.map(a=>`<li data-id="${esc(a.id)}"><button class="pick"><span><b>${esc(a.name)}</b><small></small></span><span class="bar"><i></i></span></button><button class="play"></button></li>`).join('');
     if(html!==listHtml)$('list').innerHTML=listHtml=html;
-    tick();
+    tick();drawAlert();notify();
   }
   if(tab==='log')drawLog();
 }
@@ -134,7 +134,7 @@ function tick(){
   $('prog').style.width=pct(a);text('pct',per(t,a.goal));
   text('s-day',dur(dayOf(key(Date.now()),a.id)));text('l-sum',left>0?'累計':'達成後');text('s-sum',left>0?dur(t):'+'+dur(-left));text('s-goal',dur(a.goal));
   text('go',on?'停止':'開始');$('go').classList.toggle('run',on);
-  text('pace',pace(a,left));
+  const pc=pace(a);if($('pace').innerHTML!==pc)$('pace').innerHTML=pc;
   for(const li of $('list').children){
     const x=acts.find(x=>x.id===li.dataset.id),r=st.timer.on&&st.timer.a===x.id,l=x.goal-sumOf(x.id);
     li.className=(x.id===sel?'sel ':'')+(r?'live':'');
@@ -146,14 +146,46 @@ function tick(){
   }
 }
 /* 直近4週間の平均から達成時期を見積もる */
-function pace(a,left){
-  if(left<=0)return'';
-  const now=Date.now(),mine=sessions.filter(x=>x.a===a.id);if(!mine.length)return'';
-  const from=Math.max(midnight(now,-28),midnight(Math.min(...mine.map(x=>x.s)))),days=(now-from)/864e5;if(days<3)return'';
-  const sum=mine.reduce((t,x)=>t+Math.max(0,x.e-Math.max(x.s,from)),0);if(!sum)return'';
-  const n=left/(sum/days);if(n>365*30)return'';
-  const d=new Date(now+n*864e5),y=d.getFullYear();
-  return'今のペースなら'+(y!==new Date().getFullYear()?y+'年':'')+(d.getMonth()+1)+'月'+(n<60?d.getDate()+'日':'')+'に達成';
+/* 期限から逆算した1日の必要時間。今日の分は朝の時点の残りから決まり、1日の中では変わらない */
+const yearEnd=()=>new Date().getFullYear()+'-12-31';
+function plan(a){
+  const now=Date.now(),[y,m,d]=(a.due||yearEnd()).split('-').map(Number),end=new Date(y,m-1,d+1).getTime(),t0=midnight(now);
+  const done=dayOf(key(now),a.id),left=a.goal-(sumOf(a.id)-done);
+  if(left<=0)return null;
+  if(end<=now)return{past:true};
+  const days=Math.round((end-t0)/864e5),daily=left/days;
+  return{daily,rem:Math.max(0,daily-done),days};
+}
+const dueName=a=>{if(!a.due)return'年内';const [y,m,d]=a.due.split('-').map(Number);return(y!==new Date().getFullYear()?y+'年':'')+m+'月'+d+'日まで'};
+function pace(a){
+  const p=plan(a);if(!p)return'';
+  if(p.past)return esc(dueName(a).replace('まで',''))+'の期限を過ぎています';
+  if(p.daily>24*H)return esc(dueName(a))+'に達成するには1日'+dur(p.daily)+'必要です';
+  return esc(dueName(a))+'に達成するには <b>1日'+dur(p.daily)+'</b><br>'+(p.rem>0?'今日はあと <b>'+dur(p.rem)+'</b>':'今日の分は達成しました');
+}
+/* 今日の分を終えるには、いつまでに始める必要があるか。設定した時間を切ったら知らせる */
+function due(){
+  const now=Date.now(),out=[];
+  for(const a of acts){
+    if(!a.warn||st.timer.on&&st.timer.a===a.id)continue;
+    const p=plan(a);if(!p||p.past||!p.rem)continue;
+    const by=midnight(now,1)-p.rem;if(by-now>a.warn*H)continue;
+    out.push({a,rem:p.rem,by,late:by<now});
+  }
+  return out;
+}
+function drawAlert(){
+  const x=due()[0],b=$('alert');b.hidden=!x;if(!x)return;
+  b.dataset.id=x.a.id;
+  b.innerHTML=`<span>「${esc(x.a.name)}」今日の分はあと${dur(x.rem)}。${x.late?'今日中には終わらない時間です':hm(x.by)+'までに始めると間に合います'}</span><span>開始</span>`;
+}
+function notify(){
+  const k=key(Date.now()),sent=store.get('sent',{});if(sent.k!==k){sent.k=k;sent.ids=[]}
+  for(const x of due()){
+    if(sent.ids.includes(x.a.id))continue;sent.ids.push(x.a.id);
+    if(window.Notification?.permission==='granted')navigator.serviceWorker?.ready.then(r=>r.showNotification(x.a.name+'：今日の分はあと'+dur(x.rem),{body:x.late?'今日中には終わらない時間です':hm(x.by)+'までに始めると間に合います',tag:'wt-'+x.a.id,icon:'icons/icon-192.png'})).catch(()=>{});
+  }
+  store.set('sent',sent);
 }
 const level=ms=>ms<60e3?0:ms<H?1:ms<2*H?2:ms<4*H?3:ms<6*H?4:5;
 const jp=k=>{const [y,m,d]=k.split('-').map(Number),w='日月火水木金土'[new Date(y,m-1,d).getDay()];return(y!==new Date().getFullYear()?y+'年':'')+m+'月'+d+'日（'+w+'）'};
@@ -192,7 +224,7 @@ const num=v=>parseFloat(v.normalize('NFKC').replace(/,/g,''));
 function readAct(f,n,g){const nm=$(n).value.trim(),h=num($(g).value);const e=!nm?'作業名を入力してください。':!(h>0&&h<=99999)?'目標時間は0より大きい数字で入力してください。':'';err(f,e);return e?null:{name:nm,goal:Math.round(h*H)}}
 function err(f,m){const e=$(f).querySelector('.err');e.textContent=m;e.hidden=!m}
 let editing=null,armed=false;
-function openAct(a){editing=a;armed=false;err('f-act','');$('act-h').textContent=a?'作業を編集':'作業を追加';$('act-name').value=a?.name??'';$('act-goal').value=a?+(a.goal/H).toFixed(2):'';$('act-del').hidden=!a;$('act-del').textContent='この作業を削除';$('d-act').showModal()}
+function openAct(a){editing=a;armed=false;err('f-act','');$('act-due').value=a?.due||yearEnd();$('act-warn').value=String(a?.warn??0);$('act-h').textContent=a?'作業を編集':'作業を追加';$('act-name').value=a?.name??'';$('act-goal').value=a?+(a.goal/H).toFixed(2):'';$('act-del').hidden=!a;$('act-del').textContent='この作業を削除';$('d-act').showModal()}
 const local=t=>key(t)+'T'+p2(new Date(t).getHours())+':'+p2(new Date(t).getMinutes());
 function openSes(x){
   editing=x;armed=false;err('f-ses','');$('ses-h').textContent=x?'記録を編集':'記録を追加';
@@ -203,7 +235,9 @@ function openSes(x){
 }
 function create(v){const id=uid();sel=id;store.set('sel',id);act({k:'act',id,v:{...v,at:Date.now()}})}
 $('f-first').onsubmit=e=>{e.preventDefault();const v=readAct('f-first','first-name','first-goal');if(v){create(v);scrollTo(0,0)}};
-$('f-act').onsubmit=e=>{e.preventDefault();const v=readAct('f-act','act-name','act-goal');if(!v)return;$('d-act').close();editing?act({k:'act',id:editing.id,v}):create(v)};
+$('f-act').onsubmit=e=>{e.preventDefault();const v=readAct('f-act','act-name','act-goal');if(!v)return;
+  const dv=$('act-due').value;v.due=dv&&!(dv===yearEnd()&&!editing?.due)?dv:'';v.warn=+$('act-warn').value;
+  if(v.warn&&window.Notification?.permission==='default')Notification.requestPermission().catch(()=>{});$('d-act').close();editing?act({k:'act',id:editing.id,v}):create(v)};
 $('act-del').onclick=e=>{if(!armed){armed=true;e.target.textContent='累計と記録も消えます。もう一度押すと削除';return}
   $('d-act').close();act(...(st.timer.a===editing.id?stopOps(Date.now()):[]),{k:'act',id:editing.id,v:{del:true}})};
 $('f-ses').onsubmit=e=>{e.preventDefault();
@@ -215,6 +249,7 @@ $('f-ses').onsubmit=e=>{e.preventDefault();
   act(...(x&&x.m!==to?[{k:'ses',m:x.m,id,v:null}]:[]),{k:'ses',m:to,id,v:{a:$('ses-act').value,s,e:n}})};
 $('ses-del').onclick=e=>{if(!armed){armed=true;e.target.textContent='もう一度押すと削除';return}$('d-ses').close();act({k:'ses',m:editing.m,id:editing.id,v:null})};
 for(const b of document.querySelectorAll('[data-close]'))b.onclick=()=>b.closest('dialog').close();
+$('alert').onclick=()=>{const id=$('alert').dataset.id;if(id){toggle(id);scrollTo(0,0)}};
 $('add').onclick=()=>openAct(null);$('edit').onclick=()=>openAct(acts.find(a=>a.id===sel));$('addlog').onclick=()=>openSes(null);
 $('go').onclick=()=>toggle(sel);
 $('list').onclick=e=>{const id=e.target.closest('li')?.dataset.id;if(!id)return;if(e.target.closest('.play'))toggle(id);else if(e.target.closest('.pick')){sel=id;store.set('sel',id);tick()}};
@@ -260,7 +295,8 @@ let minute=0;
 setInterval(()=>{
   const r=live(),a=r&&acts.find(x=>x.id===r.a),l=a?a.goal-sumOf(a.id):0,t=a?clock(l>0?l:sumOf(a.id))+' '+a.name:'作業タイマー';if(document.title!==t)document.title=t;
   if(document.hidden)return;const m=Math.floor(Date.now()/60e3);if(tab==='timer'&&acts.length)tick();
-  if(m!==minute){if(tab==='log')drawLog();checkLong()}minute=m},250);
+  if(m!==minute){if(tab==='log')drawLog();checkLong();drawAlert()}minute=m},250);
+setInterval(notify,30e3);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){draw();sync();checkLong()}});
 addEventListener('online',()=>{retry=0;cloud.start(onUser);sync()});
 addEventListener('storage',e=>{if(/^wt-(base|ops|cfg)$/.test(e.key)&&!busy){base=store.get('base',base);ops=store.get('ops',ops);cfg=store.get('cfg',null);derive();draw()}});

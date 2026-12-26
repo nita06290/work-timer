@@ -72,7 +72,9 @@ h2{font-size:16px;font-weight:600}
 #login{max-width:420px;margin:12vh auto 0;text-align:center}#login img{border-radius:17px}#login h1{font-size:26px;margin:20px 0 8px}#login p{color:var(--sub);margin-bottom:36px}#login .err{color:var(--bad);margin-top:12px}.main:disabled{opacity:.5;cursor:default}
 #sums{display:grid;gap:18px;padding:16px 0 36px}#sums span{display:flex}#sums div>span:first-child{justify-content:space-between;gap:12px;font-size:14px;margin-bottom:6px;align-items:baseline}#sums b{font-weight:500;font-size:16px;white-space:nowrap}#sums em{font-style:normal;color:var(--sub);font-size:14px;font-weight:400}#sums .bar i{flex:none;border-radius:0}.bar .over{background:var(--l5)!important}
 .more{display:block;margin:8px auto 0}
-#pace{font-size:14px;color:var(--sub);margin-top:16px}#pace:empty{display:none}
+#pace{font-size:14px;color:var(--sub);margin-top:16px;line-height:1.7}#pace:empty{display:none}#pace b{color:var(--ink);font-weight:600}
+#alert{grid-column:1/-1;width:100%;display:flex;gap:12px;align-items:center;justify-content:space-between;text-align:left;background:var(--l1);color:var(--ink);border-radius:14px;padding:12px 16px;margin-bottom:12px;font-size:14px;line-height:1.5}
+#alert span:last-child{flex:none;background:var(--go);color:var(--on);border-radius:18px;padding:0 16px;line-height:36px;font-weight:600}
 #span{max-width:none;margin:16px 0 36px;text-align:left}#span dd{font-size:clamp(15px,4.4vw,20px);white-space:nowrap}
 dialog p,dialog li{font-size:14px;color:var(--sub)}dialog a{color:var(--go)}
 dialog ol{margin:0 0 18px;padding-left:1.4em;display:grid;gap:8px}
@@ -115,7 +117,7 @@ main{padding-top:112px;padding-bottom:48px}
 nav{inset:0 0 auto;justify-content:center;gap:28px;border:0;border-bottom:1px solid var(--line);padding:0}
 nav button{flex:none;height:60px;font-size:15px;border-bottom:2px solid transparent;padding:2px 4px 0}nav svg{display:none}
 nav [aria-selected=true]{border-color:var(--ink)}
-#work{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:72px;align-items:start}
+#work{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:0 72px;align-items:start}
 #big{font-size:84px}
 }
 @media(min-width:1000px){#heat{--c:14px;--g:3px}#cells button{border-radius:3px}}
@@ -149,6 +151,7 @@ nav [aria-selected=true]{border-color:var(--ink)}
 </form>
 </div>
 <div id="work" hidden>
+<button id="alert" hidden></button>
 <div id="stage">
 <header><h1 id="name"></h1><button class="text" id="edit">編集</button></header>
 <p id="cap">残り</p>
@@ -180,6 +183,8 @@ nav [aria-selected=true]{border-color:var(--ink)}
 <form id="f-act" novalidate>
 <label>作業名<input id="act-name" maxlength="40" autocomplete="off"></label>
 <label>目標時間<span class="unit"><input id="act-goal" inputmode="decimal" autocomplete="off"><span>時間</span></span></label>
+<label>期限<input type="date" id="act-due"></label>
+<label>今日の分が間に合わなくなる前に知らせる<select id="act-warn"><option value="0">知らせない</option><option value="0.5">30分前</option><option value="1">1時間前</option><option value="2">2時間前</option><option value="3">3時間前</option></select></label>
 <p class="err" role="alert" hidden></p>
 <div class="acts"><button type="button" data-close>キャンセル</button><button class="ok">保存</button></div>
 <button type="button" class="del" id="act-del"></button>
