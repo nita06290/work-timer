@@ -25,7 +25,7 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-html,body{height:100%}
+html{background:var(--bg)}html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 "Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif;font-variant-numeric:tabular-nums;font-feature-settings:"tnum","palt" 0;overflow-x:clip;-webkit-tap-highlight-color:transparent}
 button,input,select{font:inherit;color:inherit}
 button{border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
@@ -34,6 +34,7 @@ h1,h2,p,ul,dl,dd{margin:0;padding:0}ul{list-style:none}
 main{max-width:1000px;margin:auto;padding:calc(28px + env(safe-area-inset-top,0px)) 20px calc(96px + env(safe-area-inset-bottom,0px))}
 
 nav{position:fixed;z-index:2;inset:auto 0 0;display:flex;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav::after{content:'';position:absolute;left:0;right:0;top:100%;height:120px;background:var(--bg)}
 nav button{flex:1;height:60px;display:grid;place-content:center;justify-items:center;gap:2px;font-size:13px;color:var(--sub)}
 nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 nav [aria-selected=true]{color:var(--ink);font-weight:600}
@@ -117,7 +118,7 @@ dialog h2{font-size:18px;margin-bottom:18px}
 
 @media(min-width:820px){
 main{padding-top:112px;padding-bottom:48px}
-nav{inset:0 0 auto;justify-content:center;gap:28px;border:0;border-bottom:1px solid var(--line);padding:0}
+nav::after{display:none}nav{inset:0 0 auto;justify-content:center;gap:28px;border:0;border-bottom:1px solid var(--line);padding:0}
 nav button{flex:none;height:60px;font-size:15px;border-bottom:2px solid transparent;padding:2px 4px 0}nav svg{display:none}
 nav [aria-selected=true]{border-color:var(--ink)}
 #work{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:0 72px;align-items:start}
