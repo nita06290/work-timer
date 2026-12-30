@@ -19,6 +19,11 @@ final class Net {
   }
   static String reason(String m){try{String x=new JSONObject(m).getJSONObject("error").optString("message");return x.length()>160?x.substring(0,160):x;}catch(JSONException e){return "";}}
   static JSONObject exchange(String refresh) throws IOException,JSONException{String r=http("https://securetoken.googleapis.com/v1/token?key="+KEY,"grant_type=refresh_token&refresh_token="+URLEncoder.encode(refresh,"UTF-8"),"application/x-www-form-urlencoded",null);if(r==null)throw new IOException("404");return new JSONObject(r);}
+  /** GoogleのログインをFirebaseのログインに換える。サイトと同じ利用者になる */
+  static JSONObject google(String idToken) throws IOException,JSONException{
+    String r=http("https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key="+KEY,new JSONObject().put("postBody","id_token="+URLEncoder.encode(idToken,"UTF-8")+"&providerId=google.com").put("requestUri","http://localhost").put("returnSecureToken",true).toString(),"application/json",null);if(r==null)throw new IOException("404");
+    JSONObject x=new JSONObject(r);return new JSONObject().put("refresh_token",x.getString("refreshToken")).put("user_id",x.getString("localId")).put("id_token",x.getString("idToken")).put("expires_in",x.optLong("expiresIn",3600));
+  }
   static String email(String jwt){try{return new JSONObject(new String(android.util.Base64.decode(jwt.split("\\.")[1],android.util.Base64.URL_SAFE),"UTF-8")).optString("email");}catch(Exception e){return "";}}
   static void keep(Context c,JSONObject r) throws JSONException{
     Store.pref(c,"login").edit().putString("refresh",r.getString("refresh_token")).putString("uid",r.getString("user_id")).putString("email",email(r.getString("id_token"))).putString("id",r.getString("id_token")).putLong("exp",System.currentTimeMillis()+r.optLong("expires_in",3600)*1000).commit();

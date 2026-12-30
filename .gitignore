@@ -1,3 +1,5 @@
 android/out/
+android/build/
+android/.gradle/
 *.jks
 *.pass

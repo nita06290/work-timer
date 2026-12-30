@@ -1,6 +1,6 @@
 package io.github.nita06290.worktimer;
 import android.app.*;import android.content.*;import android.content.res.Configuration;import android.net.Uri;import android.os.*;import android.view.*;import android.webkit.*;
-import java.io.*;import java.security.SecureRandom;import org.json.*;
+import androidx.credentials.*;import androidx.credentials.exceptions.*;import com.google.android.libraries.identity.googleid.*;import java.io.*;import org.json.*;
 /** 画面はサイトと同じもの（assets/web）を WebView で出す。外のページは中では開かない */
 public class MainActivity extends Activity {
   static final String BASE="https://appassets.androidplatform.net/",SITE="https://nita06290.github.io/work-timer/";
@@ -26,27 +26,35 @@ public class MainActivity extends Activity {
       @SuppressWarnings("deprecation") @Override public boolean shouldOverrideUrlLoading(WebView v,String u){return !u.startsWith(BASE);}
     });
     web.setWebChromeClient(new WebChromeClient());
-    web.loadUrl(BASE);SyncJob.often(this);login(getIntent());
+    web.loadUrl(BASE);SyncJob.often(this);
   }
-  @Override protected void onNewIntent(Intent i){super.onNewIntent(i);login(i);}
   @Override protected void onResume(){super.onResume();live=true;js("window.onNative&&onNative()");}
   @Override protected void onPause(){super.onPause();live=false;SyncJob.soon(this);}
   @Override protected void onDestroy(){if(me==this)me=null;if(web!=null){web.destroy();web=null;}super.onDestroy();}
   @Override public void onBackPressed(){moveTaskToBack(true);}
   @Override public void onRequestPermissionsResult(int r,String[] p,int[] g){js("window.onNative&&onNative()");}
 
-  /** サイトでログインした結果を受け取る。自分が開いたときの合言葉と一致するものだけ使う */
-  void login(Intent i){
-    if(i==null||!Intent.ACTION_VIEW.equals(i.getAction())||(i.getFlags()&Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)!=0)return;
-    final String state=i.getStringExtra("state"),token=i.getStringExtra("token"),want=Store.pref(this,"state").getString("s",null);setIntent(new Intent());
-    if(state==null||token==null||want==null||!want.equals(state)){why("受け渡しに失敗しました（"+(token==null?"ログイン情報なし":want==null?"合言葉なし":"合言葉の不一致")+"）。もう一度「Googleでログイン」を押してください。");return;}
-    Store.pref(this,"state").edit().clear().commit();why("ログインを確認しています");
-    new Thread(new Runnable(){public void run(){
-      try{JSONObject r=Net.exchange(token);synchronized(Net.ONE){Net.keep(getApplicationContext(),r);}why("");js("cloud.signed()");}
-      catch(Exception e){why("ログインを確認できませんでした（"+(e.getMessage()==null?e.getClass().getSimpleName():e.getMessage())+"）");}
-    }}).start();
+  /** Android標準のGoogleログイン。先に「選ぶだけ」の画面を出し、使えなければ通常のGoogleログインを出す */
+  void login(final boolean sheet){
+    final String id=getString(R.string.google_client_id);why("");
+    CredentialOption o=sheet?new GetGoogleIdOption.Builder().setServerClientId(id).setFilterByAuthorizedAccounts(false).setAutoSelectEnabled(false).build():new GetSignInWithGoogleOption.Builder(id).build();
+    CredentialManager.create(this).getCredentialAsync(this,new GetCredentialRequest.Builder().addCredentialOption(o).build(),null,getMainExecutor(),new CredentialManagerCallback<GetCredentialResponse,GetCredentialException>(){
+      public void onResult(GetCredentialResponse r){
+        final String t=r.getCredential().getData().getString("com.google.android.libraries.identity.googleid.BUNDLE_KEY_ID_TOKEN");
+        if(t==null){why("Googleからログイン情報を受け取れませんでした。");return;}
+        why("ログインを確認しています");
+        new Thread(new Runnable(){public void run(){
+          try{JSONObject x=Net.google(t);synchronized(Net.ONE){Net.keep(getApplicationContext(),x);}why("");js("cloud.signed()");}
+          catch(Exception e){why("ログインを確認できませんでした（"+(e.getMessage()==null?e.getClass().getSimpleName():e.getMessage())+"）");}
+        }}).start();
+      }
+      public void onError(GetCredentialException e){
+        if(e instanceof GetCredentialCancellationException)return;
+        if(sheet){login(false);return;}
+        why("Googleログインを開けませんでした（"+e.getType().replaceAll(".*\\.","")+" "+e.getMessage()+"）");
+      }
+    });
   }
-
   /** ログイン画面に理由を出す。画面の読み込み前でも、あとから why() で読める */
   volatile String why="";
   void why(String m){why=m;js("window.cloudWhy&&cloudWhy()");}
@@ -67,11 +75,7 @@ public class MainActivity extends Activity {
       Panel.show(c,true);return true;
     }
     @JavascriptInterface public String user(){SharedPreferences s=Store.pref(c,"login");if(s.getString("refresh",null)==null)return null;try{return new JSONObject().put("uid",s.getString("uid","")).put("email",s.getString("email","")).toString();}catch(JSONException e){return null;}}
-    @JavascriptInterface public void login(){
-      byte[] b=new byte[16];new SecureRandom().nextBytes(b);StringBuilder h=new StringBuilder();for(byte x:b)h.append(String.format("%02x",x));
-      Store.pref(c,"state").edit().putString("s",h.toString()).commit();
-      try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(SITE+"app-login.html?state="+h)));}catch(ActivityNotFoundException e){}
-    }
+    @JavascriptInterface public void login(){runOnUiThread(new Runnable(){public void run(){MainActivity.this.login(true);}});}
     @JavascriptInterface public void logout(){synchronized(Net.ONE){Store.pref(c,"login").edit().clear().commit();}}
     @JavascriptInterface public void token(final int id){new Thread(new Runnable(){public void run(){String t=null,e="offline";try{t=Net.token(c);}catch(Net.Denied x){e="unauth";}catch(Exception x){}js("cloud.got("+id+","+(t==null?"null":JSONObject.quote(t))+",'"+e+"')");}}).start();}
     @JavascriptInterface public boolean canNotify(){return MainActivity.this.canNotify();}
