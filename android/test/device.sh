@@ -5,7 +5,11 @@ adb shell am start -W -n $P/.MainActivity;sleep 8
 adb shell am broadcast -n $P/.Fake --es do look;sleep 2;adb exec-out screencap -p > $O/1.png
 adb shell am broadcast -n $P/.Fake;sleep 4;adb shell am broadcast -n $P/.Fake --es do look;adb exec-out screencap -p > $O/2.png
 sleep 9;adb shell am broadcast -n $P/.Fake --es do look;sleep 1;adb exec-out screencap -p > $O/3.png
-adb shell wm size 1080x2424;adb shell wm density 420;adb shell cmd uimode night yes;adb shell input keyevent HOME;sleep 4
+adb shell wm size 1080x2424;adb shell wm density 420;adb shell cmd uimode night yes;sleep 3
+# 「戻る」: 記録タブ → タイマー → アプリを裏へ
+adb shell am start -W -n $P/.MainActivity;sleep 3;adb shell input tap 810 2290;sleep 2;adb exec-out screencap -p > $O/b1.png;adb shell input keyevent BACK;sleep 2;adb exec-out screencap -p > $O/b2.png
+echo "back1 $(adb shell dumpsys window | grep mCurrentFocus)" >> $O/back.txt;adb shell input keyevent BACK;sleep 2;echo "back2 $(adb shell dumpsys window | grep mCurrentFocus)" >> $O/back.txt
+adb shell input keyevent HOME;sleep 4
 F="adb shell am broadcast -n $P/.Fake --es do"
 shade(){ adb shell cmd statusbar expand-notifications;sleep 3; }
 shot(){ adb exec-out screencap -p > $O/$1.png; }

@@ -31,7 +31,8 @@ public class MainActivity extends Activity {
   @Override protected void onResume(){super.onResume();live=true;js("window.onNative&&onNative()");}
   @Override protected void onPause(){super.onPause();live=false;SyncJob.soon(this);}
   @Override protected void onDestroy(){if(me==this)me=null;if(web!=null){web.destroy();web=null;}super.onDestroy();}
-  @Override public void onBackPressed(){moveTaskToBack(true);}
+  /** 画面の中で戻れるときは戻り、戻る先がなければアプリを裏に回す */
+  @Override public void onBackPressed(){if(web==null){moveTaskToBack(true);return;}web.evaluateJavascript("!!(window.onBack&&onBack())",new ValueCallback<String>(){public void onReceiveValue(String v){if(!"true".equals(v))moveTaskToBack(true);}});}
   @Override public void onRequestPermissionsResult(int r,String[] p,int[] g){js("window.onNative&&onNative()");}
 
   /** Android標準のGoogleログイン。先に「選ぶだけ」の画面を出し、使えなければ通常のGoogleログインを出す */
