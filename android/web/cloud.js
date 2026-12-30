@@ -7,12 +7,12 @@ const cloud=(()=>{
   const dec=v=>'mapValue' in v?decs(v.mapValue.fields):'integerValue' in v?Number(v.integerValue):'nullValue' in v?null:v.booleanValue??v.stringValue??v.doubleValue;
   const decs=(f={})=>Object.fromEntries(Object.entries(f).map(([k,v])=>[k,dec(v)]));
   const last=n=>n.slice(n.lastIndexOf('/')+1),dir=u=>ROOT+'/users/'+u+'/data';
-  const wait={};let seq=0,change=()=>{},stop=()=>{},writes=0;
+  const wait={};let seq=0,change=()=>{},stop=()=>{},again=()=>{},writes=0;
   const fail=(code,m)=>Object.assign(Error(m||code),{code});
   const token=()=>new Promise((ok,ng)=>{const i=++seq;wait[i]=[ok,ng];Native.token(i)});
   async function call(path,body,query=''){
     const r=await fetch(API+path+query,{method:body?'POST':'GET',cache:'no-store',headers:{authorization:'Bearer '+await token(),...(body&&{'content-type':'application/json'})},body:body&&JSON.stringify(body)});
-    if(!r.ok){let m='';try{const j=await r.json();m=(j.error??j[0]?.error)?.message??''}catch{}throw fail(r.status===401||r.status===403?'permission':'http-'+r.status,'HTTP '+r.status+' '+m.slice(0,160))}return r.json();
+    if(!r.ok){let m='',t='';try{const j=await r.json(),x=j.error??j[0]?.error;m=x?.message??'';t=x?.status}catch{}throw fail(r.status===401||r.status===403?'permission':/FAILED_PRECONDITION|ABORTED|ALREADY_EXISTS/.test(t)?'http-409':'http-'+r.status,'HTTP '+r.status+' '+m.slice(0,160))}return r.json();
   }
   async function list(u){
     const d={};let page='';
@@ -25,31 +25,38 @@ const cloud=(()=>{
   addEventListener('error',e=>oops(e.message));addEventListener('unhandledrejection',e=>oops(e.reason?.message??e.reason));
   const user=()=>JSON.parse(Native.user()||'null');
   const c={
-    on:true,ready:false,
+    on:true,ready:false,why:'',
     async start(onUser){if(c.ready)return;c.ready=true;change=()=>onUser(user());cloudWhy();change()},
     login(){Native.login()},
     logout(){stop();Native.logout()},
     listen(u,next,bad){
-      stop();let on=true,busy=false,again=false;
+      stop();let on=true,busy=false,more=false;
       const run=async()=>{
-        if(!on||document.hidden)return;if(busy){again=true;return}busy=true;
+        if(!on||document.hidden)return;if(busy){more=true;return}busy=true;
         /* 読んでいる間に自分が書いたら、古い内容かもしれないので読み直す */
         try{let d,w;do{w=writes;d=await list(u)}while(w!==writes);if(on)next(d)}catch(e){if(on&&/permission|unauth/.test(e.code)){say(Native.why()+' → 失敗：記録の読み込み '+e.message);bad(e)}}
-        busy=false;if(again){again=false;run()}
+        busy=false;if(more){more=false;run()}
       };
-      const t=setInterval(run,20000);document.addEventListener('visibilitychange',run);
-      stop=()=>{on=false;clearInterval(t);document.removeEventListener('visibilitychange',run)};run();
+      again=run;const t=setInterval(run,20000);document.addEventListener('visibilitychange',run);
+      stop=()=>{on=false;again=()=>{};clearInterval(t);document.removeEventListener('visibilitychange',run)};run();
     },
+    /* 利用者のログインでは REST の beginTransaction が断られるので使わない。
+       読んだときの版(updateTime)を条件に付けて書き、その間に変わっていたら読み直す */
     async commit(u,names,more,fn){
       for(let n=0;;n++){
-        const tx=(await call(ROOT+':beginTransaction',{options:{readWrite:{}}})).transaction;
         try{
-          const d={},get=async l=>{for(const x of await call(ROOT+':batchGet',{documents:l.map(n=>dir(u)+'/'+n),transaction:tx}))if(x.found)d[last(x.found.name)]=decs(x.found.fields)};
+          const d={},ver={},get=async l=>{for(const x of await call(ROOT+':batchGet',{documents:l.map(n=>dir(u)+'/'+n)})){if(x.found){const k=last(x.found.name);d[k]=decs(x.found.fields);ver[k]=x.found.updateTime}}};
           await get(names);const m=more(d);if(m&&!names.includes(m))await get([m]);
-          const {out,all}=fn(d);
-          writes++;await call(ROOT+':commit',{transaction:tx,writes:Object.entries(out).map(([n,v])=>({update:{name:dir(u)+'/'+n,fields:encs(v)}}))});writes++;
+          const {out,all}=fn(d),w=Object.entries(out);
+          if(w.length){writes++;await call(ROOT+':commit',{writes:w.map(([n,v])=>({update:{name:dir(u)+'/'+n,fields:encs(v)},currentDocument:ver[n]?{updateTime:ver[n]}:{exists:false}}))});writes++}
+          c.why='';if(w.length)setTimeout(()=>again()); /* 保存と行き違いに読んだ古い内容が残らないよう、読み直す */
           return all;
-        }catch(e){if(e.code!=='http-409'||n>=4)throw e;await new Promise(r=>setTimeout(r,200*2**n+Math.random()*200))}
+        }catch(e){
+          if(e.code==='http-409'&&n<5){await new Promise(r=>setTimeout(r,150*2**n+Math.random()*200));continue}
+          /* 保存だけが断られたときは、ログイン画面に戻さず理由を出す */
+          c.why=/^(HTTP)/.test(e.message)?'まだ保存できていません（'+e.message+'）。記録は端末に残っています。':'';
+          if(e.code==='permission'&&/HTTP 403/.test(e.message))e.code='denied';throw e;
+        }
       }
     },
     /* アプリ側から呼ばれる */

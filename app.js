@@ -176,7 +176,7 @@ const name=a=>acts.find(x=>x.id===a)?.name??'';
 let listHtml='';
 function draw(){
   const load=cfg&&!fresh&&!acts.length,ask=cloud.on&&(!cfg||state==='login');
-  const msg=load&&!ask?'記録を読み込んでいます':cfg&&state==='wait'&&ops.length?'オフラインです。接続が戻ると自動で保存します。':'';
+  const msg=load&&!ask?'記録を読み込んでいます':cfg&&state==='wait'&&ops.length?cloud.why||'オフラインです。接続が戻ると自動で保存します。':'';
   text('note',msg);$('note').hidden=!msg;
   $('login').hidden=!ask;$('first').hidden=!!acts.length||load||ask;$('work').hidden=!acts.length||ask;
   $('p-timer').hidden=tab!=='timer';$('p-log').hidden=tab!=='log';

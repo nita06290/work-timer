@@ -36,7 +36,7 @@ public class MainActivity extends Activity {
 
   /** Android標準のGoogleログイン。先に「選ぶだけ」の画面を出し、使えなければ通常のGoogleログインを出す */
   void login(final boolean sheet){
-    final String id=getString(R.string.google_client_id);if(sheet){log="1.3";step("アカウントの選択を開く");}
+    final String id=getString(R.string.google_client_id);if(sheet){log="1.4";step("アカウントの選択を開く");}
     CredentialOption o=sheet?new GetGoogleIdOption.Builder().setServerClientId(id).setFilterByAuthorizedAccounts(false).setAutoSelectEnabled(false).build():new GetSignInWithGoogleOption.Builder(id).build();
     CredentialManager.create(this).getCredentialAsync(this,new GetCredentialRequest.Builder().addCredentialOption(o).build(),null,getMainExecutor(),new CredentialManagerCallback<GetCredentialResponse,GetCredentialException>(){
       public void onResult(GetCredentialResponse r){
@@ -57,7 +57,7 @@ public class MainActivity extends Activity {
     });
   }
   /** ログイン画面に理由を出す。画面の読み込み前でも、あとから why() で読める */
-  volatile String why="";String log="1.3";
+  volatile String why="";String log="1.4";
   /** どこまで進んだかを1行ずつ残す。鍵や合言葉は入れない */
   synchronized void step(String m){log+=" → "+m;why(log);}
   void why(String m){why=m;js("window.cloudWhy&&cloudWhy()");}
