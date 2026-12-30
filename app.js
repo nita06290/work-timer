@@ -13,7 +13,7 @@ const hm2=ms=>{const m=Math.ceil(ms/60e3),h=Math.floor(m/60);return h?h+'h'+(m%6
 const dur=ms=>{if(ms>0&&ms<60e3)return Math.floor(ms/1000)+'秒';const m=Math.floor(ms/60e3),h=Math.floor(m/60);return h?h+'時間'+(m%60?m%60+'分':''):m+'分'};
 const hm=t=>{const d=new Date(t);return d.getHours()+':'+p2(d.getMinutes())};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-const ICON={play:'<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M5 2.6v12.8c0 .5.5.8.9.5l9.6-6.4a.6.6 0 0 0 0-1L5.9 2.1a.6.6 0 0 0-.9.5z"/></svg>',stop:'<svg viewBox="0 0 18 18" aria-hidden="true"><rect x="3.5" y="3.5" width="11" height="11" rx="2"/></svg>'};
+const ICON={down:'<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4.500 7l4.500 4.500L13.500 7"/></svg>',play:'<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M5 2.6v12.8c0 .5.5.8.9.5l9.6-6.4a.6.6 0 0 0 0-1L5.9 2.1a.6.6 0 0 0-.9.5z"/></svg>',stop:'<svg viewBox="0 0 18 18" aria-hidden="true"><rect x="3.5" y="3.5" width="11" height="11" rx="2"/></svg>'};
 
 /* base = 最後に同期した内容, ops = まだ送れていない操作。画面は両方を重ねたもの。
    ログインしていないときは、操作をそのまま base に取り込む */
@@ -253,6 +253,15 @@ function notify(){
 const level=ms=>ms<60e3?0:ms<H?1:ms<2*H?2:ms<4*H?3:ms<6*H?4:5;
 const jp=k=>{const [y,m,d]=k.split('-').map(Number),w='日月火水木金土'[new Date(y,m-1,d).getDay()];return(y!==new Date().getFullYear()?y+'年':'')+m+'月'+d+'日（'+w+'）'};
 let heatKey='';
+const opened=new Set();
+/* 記録の行。1分未満のものは最後に1行にまとめ、押すと出す */
+function logRows(rows,a0,a1,g){
+  const row=x=>{const s=Math.max(x.s,a0),e=Math.min(x.e,a1),c=`<span>${hm(s)} – ${x.live?'計測中':e===a1?'24:00':hm(e)}</span><b>${dur(e-s)}</b>`;return`<li>${x.live?`<p>${c}</p>`:`<button data-id="${esc(x.id)}">${c}</button>`}</li>`};
+  const len=x=>Math.min(x.e,a1)-Math.max(x.s,a0),short=rows.filter(x=>!x.live&&len(x)<60e3),main=rows.filter(x=>!short.includes(x));
+  if(short.length<2)return rows.map(row).join('');
+  const k='<'+g,o=opened.has(k);
+  return main.map(row).join('')+`<li class="tiny"><button data-g="${esc(k)}" aria-expanded="${o}"><span>1分未満の記録 ${short.length}件</span><b>${dur(short.reduce((s,x)=>s+len(x),0))}</b>${ICON.down}</button></li>`+(o?short.map(row).join(''):'');
+}
 function drawLog(){
   const now=Date.now(),today=midnight(now);
   $('chips').innerHTML=[{id:'',name:'すべて'},...acts].map(a=>`<button data-id="${esc(a.id)}" aria-pressed="${a.id===filter}">${esc(a.name)}</button>`).join('');
@@ -275,11 +284,13 @@ function drawLog(){
     return`<div><span>${esc(a.name)}<b>${dur(s)} <em>/ ${dur(a.goal)}</em></b></span><span class="bar" style="display:flex"><i style="width:${o?w:s/a.goal*100}%"></i>${o?`<i class="over" style="width:${100-w}%"></i>`:''}</span></div>`}).join('');
   const d=dayOf(day),ids=acts.filter(a=>d[a.id]&&(!filter||a.id===filter)),sum=ids.reduce((s,a)=>s+d[a.id],0);
   text('date',day===key(now)?'今日':jp(day));text('sum',dur(sum));$('addlog').hidden=!acts.length;
-  $('split').hidden=ids.length<2;
-  $('split').innerHTML=ids.sort((a,b)=>d[b.id]-d[a.id]).map(a=>`<div><span>${esc(a.name)}<b>${dur(d[a.id])}</b></span><span class="bar" style="margin:0"><i style="width:${d[a.id]/sum*100}%"></i></span></div>`).join('');
   const [y,m,dd]=day.split('-').map(Number),a0=new Date(y,m-1,dd).getTime(),a1=midnight(a0,1);
   const rows=[...sessions,...(r?[r]:[])].filter(x=>x.s<a1&&x.e>a0&&(!filter||x.a===filter)).sort((a,b)=>b.s-a.s);
-  $('log').innerHTML=rows.map(x=>{const s=Math.max(x.s,a0),e=Math.min(x.e,a1),c=`<b>${esc(name(x.a))}</b><span>${hm(s)}–${x.live?'計測中':e===a1?'24:00':hm(e)}</span><span>${dur(e-s)}</span>`;return`<li>${x.live?`<p>${c}</p>`:`<button data-id="${esc(x.id)}">${c}</button>`}</li>`}).join('');
+  /* 1つの作業だけを見ているときは記録を並べ、「すべて」のときは作業ごとにまとめて、押すと開く */
+  const own=a=>rows.filter(x=>x.a===a);
+  if(filter||acts.length<2)$('log').innerHTML=logRows(rows,a0,a1,'one');
+  else $('log').innerHTML=ids.sort((a,b)=>d[b.id]-d[a.id]).map(a=>{const o=opened.has(a.id),l=own(a.id),on=l.some(x=>x.live);
+    return`<li class="grp"><button data-g="${esc(a.id)}" aria-expanded="${o}"><b>${esc(a.name)}</b><small>${on?'計測中':l.length+'回'}</small><span>${dur(d[a.id])}</span>${ICON.down}</button><span class="bar"><i style="width:${d[a.id]/sum*100}%"></i></span>${o?`<ul>${logRows(l,a0,a1,a.id)}</ul>`:''}</li>`}).join('');
 }
 
 /* 入力 */
@@ -317,10 +328,13 @@ $('alert').onclick=()=>{const id=$('alert').dataset.id;if(id){toggle(id);scrollT
 $('add').onclick=()=>openAct(null);$('edit').onclick=()=>openAct(acts.find(a=>a.id===sel));$('addlog').onclick=()=>openSes(null);
 $('go').onclick=()=>toggle(sel);
 $('list').onclick=e=>{const id=e.target.closest('li')?.dataset.id;if(!id)return;if(e.target.closest('.play'))toggle(id);else if(e.target.closest('.pick')){sel=id;store.set('sel',id);tick();saveCard()}};
-$('chips').onclick=e=>{const b=e.target.closest('button');if(b){filter=b.dataset.id;drawLog()}};
+$('chips').onclick=e=>{const b=e.target.closest('button');if(b){filter=b.dataset.id;drawLog();
+  /* 下の一覧を見ながら切り替えたときは、その日の先頭に合わせる */
+  const y=$('date').parentElement.getBoundingClientRect().top+scrollY-$('chips').offsetHeight-(innerWidth>=820?60:0);if(scrollY>y)scrollTo(0,y)}};
 $('cells').onclick=e=>{const k=e.target.dataset.k;if(k){day=k;drawLog()}};
 $('cells').onkeydown=e=>{const n={ArrowLeft:-7,ArrowRight:7,ArrowUp:-1,ArrowDown:1}[e.key];if(!n)return;e.preventDefault();const c=[...$('cells').children],t=c[c.indexOf(document.activeElement)+n];if(t){day=t.dataset.k;drawLog();$('cells').querySelector('[aria-pressed=true]').scrollIntoView({block:'nearest',inline:'nearest'})}};
-$('log').onclick=e=>{const id=e.target.closest('button')?.dataset.id,x=sessions.find(x=>x.id===id);if(x)openSes(x)};
+$('log').onclick=e=>{const g=e.target.closest('button')?.dataset.g;if(g){opened.has(g)?opened.delete(g):opened.add(g);drawLog();[...$('log').querySelectorAll('[data-g]')].find(b=>b.dataset.g===g)?.focus({preventScroll:true});return}
+  const id=e.target.closest('button')?.dataset.id,x=sessions.find(x=>x.id===id);if(x)openSes(x)};
 function show(t){if(t==='log'){heatKey='';day=key(Date.now())}tab=t;for(const n of ['timer','log'])$('t-'+n).setAttribute('aria-selected',n===t);draw();scrollTo(0,0)}
 $('t-timer').onclick=()=>show('timer');$('t-log').onclick=()=>show('log');
 

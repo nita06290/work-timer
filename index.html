@@ -71,7 +71,7 @@ h2{font-size:16px;font-weight:600}
 
 .wide{width:100%;display:flex;justify-content:space-between;gap:12px;align-items:center;padding:0;min-height:56px}#first .wide{justify-content:center}
 #login{max-width:420px;margin:12vh auto 0;text-align:center}#login img{border-radius:17px}#login h1{font-size:26px;margin:20px 0 8px}#login p{color:var(--sub);margin-bottom:36px}#login .err{color:var(--bad);margin-top:12px}.main:disabled{opacity:.5;cursor:default}
-#sums{display:grid;gap:18px;padding:16px 0 36px}#sums span{display:flex}#sums div>span:first-child{justify-content:space-between;gap:12px;font-size:14px;margin-bottom:6px;align-items:baseline}#sums b{font-weight:500;font-size:16px;white-space:nowrap}#sums b,#split b{flex:none;white-space:nowrap}#sums span,#split span{overflow-wrap:anywhere}#sums em{font-style:normal;color:var(--sub);font-size:14px;font-weight:400}#sums .bar i{flex:none;border-radius:0}.bar .over{background:var(--l5)!important}
+#sums{display:grid;gap:18px;padding:16px 0 36px}#sums span{display:flex}#sums div>span:first-child{justify-content:space-between;gap:12px;font-size:14px;margin-bottom:6px;align-items:baseline}#sums b{font-weight:500;font-size:16px;white-space:nowrap}#sums b{flex:none}#sums span{overflow-wrap:anywhere}#sums em{font-style:normal;color:var(--sub);font-size:14px;font-weight:400}#sums .bar i{flex:none;border-radius:0}.bar .over{background:var(--l5)!important}
 .more{display:block;margin:8px auto 0}
 #pace{display:grid;grid-template-columns:1fr 1fr;max-width:420px;margin:20px auto 0;border:1px solid var(--line);border-radius:14px;padding:14px 0}#pace:empty{display:none}
 #pace>div+div{border-left:1px solid var(--line)}#pace span{display:block;font-size:12px;color:var(--sub)}
@@ -95,7 +95,7 @@ dialog h2{font-size:18px;margin-bottom:18px}
 .acts .ok{background:var(--go);color:var(--on)}
 .del{min-height:44px;color:var(--bad);font-size:14px;justify-self:center;padding:0 12px}
 
-#chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -20px 24px;padding:3px 20px}
+#chips{position:sticky;top:env(safe-area-inset-top,0px);z-index:1;background:var(--bg);display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:-10px -20px 14px;padding:10px 20px}
 #chips button{flex:none;height:44px;padding:0 18px;border-radius:22px;background:var(--fill);font-size:14px;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #chips [aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:600}
 #heat{--c:18px;--g:4px;display:flex;gap:8px}
@@ -109,15 +109,17 @@ dialog h2{font-size:18px;margin-bottom:18px}
 #cells [aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--ink)}
 .key{display:flex;gap:4px;align-items:center;justify-content:flex-end;font-size:13px;color:var(--sub);margin:8px 0 12px}.key i{width:13px;height:13px;border-radius:3px}.key i:first-of-type{margin-left:5px}.key i:last-of-type{margin-right:5px}
 #sum{font-size:34px;font-weight:500;letter-spacing:-.02em;line-height:1.2;margin:16px 0 12px}
-#split{display:grid;gap:12px;padding:6px 0 20px}#split span{display:flex;justify-content:space-between;gap:12px;font-size:14px;margin-bottom:5px}
 #log{border-top:1px solid var(--line)}#log:empty{border:0}
 #log li{border-bottom:1px solid var(--line)}
-#log button,#log p{width:100%;min-height:56px;display:grid;grid-template-columns:minmax(0,1fr) auto 92px;gap:12px;align-items:center;text-align:left}
-#log span{font-size:14px;color:var(--sub)}#log span:last-child{text-align:right;color:var(--ink)}
-#log b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#log button,#log p{width:100%;min-height:52px;display:flex;justify-content:space-between;gap:12px;align-items:center;text-align:left}
+#log b{font-weight:500;white-space:nowrap}#log span{color:var(--sub);font-size:15px}
+#log svg{width:18px;height:18px;flex:none;fill:none;stroke:var(--sub);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s}#log [aria-expanded=true] svg{transform:rotate(180deg)}
+#log .tiny button{color:var(--sub);justify-content:flex-start}#log .tiny b{margin-left:auto;font-weight:400}
+#log .grp{padding:4px 0 16px}#log .grp>button b{font-size:17px;font-weight:600;overflow:hidden;text-overflow:ellipsis}#log .grp>button small{flex:none;font-size:14px;color:var(--sub);margin-right:auto}#log .grp>button span{flex:none;color:var(--ink);font-size:17px;font-weight:600}
+#log .grp ul{margin-top:12px;padding-left:14px;border-left:2px solid var(--line)}#log .grp ul li:last-child{border:0}
 
 @media(min-width:820px){
-main{padding-top:112px;padding-bottom:48px}
+main{padding-top:112px;padding-bottom:48px}#chips{top:60px}
 nav::after{display:none}nav{inset:0 0 auto;justify-content:center;gap:28px;border:0;border-bottom:1px solid var(--line);padding:0}
 nav button{flex:none;height:60px;font-size:15px;border-bottom:2px solid transparent;padding:2px 4px 0}nav svg{display:none}
 nav [aria-selected=true]{border-color:var(--ink)}
@@ -125,7 +127,7 @@ nav [aria-selected=true]{border-color:var(--ink)}
 #big{font-size:84px}
 }
 @media(min-width:1000px){#heat{--c:14px;--g:3px}#cells button{border-radius:3px}}
-@media(hover:hover){.text:hover{color:var(--ink)}.main:hover{filter:brightness(1.08)}#log button:hover b{text-decoration:underline;text-underline-offset:3px}}
+@media(hover:hover){.text:hover{color:var(--ink)}.main:hover{filter:brightness(1.08)}#log [data-id]:hover b{text-decoration:underline;text-underline-offset:3px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -175,7 +177,7 @@ nav [aria-selected=true]{border-color:var(--ink)}
 <div id="scr"><div id="months" aria-hidden="true"></div><div id="cells"></div></div></div>
 <p class="key" aria-hidden="true">少<i></i><i class="v1"></i><i class="v2"></i><i class="v3"></i><i class="v4"></i><i class="v5"></i>多</p>
 <div class="head"><h2 id="date"></h2><button class="text" id="addlog">記録を追加</button></div>
-<p id="sum"></p><div id="split"></div><ul id="log"></ul>
+<p id="sum"></p><ul id="log"></ul>
 <div class="head" style="margin-top:36px"><h2 style="line-height:44px">期間</h2></div>
 <dl id="span"><div><dt>今週</dt><dd id="r-w"></dd></div><div><dt>今月</dt><dd id="r-m"></dd></div><div><dt>今年</dt><dd id="r-y"></dd></div></dl>
 <div class="head"><h2 style="line-height:44px">累計</h2></div><div id="sums"></div>
