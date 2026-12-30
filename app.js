@@ -279,6 +279,28 @@ function spanName(a0,a1,now){
   if(a0<=now&&now<a1)return{d:'今日',w:'今週',m:'今月',y:'今年'}[mode];
   return mode==='d'?jp(day):mode==='w'?yy+md(A)+' – '+md(E):mode==='m'?yy+(A.getMonth()+1)+'月':A.getFullYear()+'年';
 }
+/* 作業の色は並び順で固定し、どの期間でも同じにする。7つ目からは灰色 */
+const colorOf=a=>{const i=acts.findIndex(x=>x.id===a.id);return'c'+(i<6?i:'x')};
+/* 棒グラフ。日は1時間ごと、週と月は日ごと、年は月ごと */
+let graph=store.get('graph',false),pick=-1,pickOf='',bins=[];
+function drawGraph(merged,rows,ids,a0,a1,now,sum){
+  $('graph').hidden=!sum;$('gbtn').setAttribute('aria-expanded',graph);$('plot').hidden=!graph;if(!sum||!graph)return;
+  const id=[mode,a0,filter].join();if(id!==pickOf){pickOf=id;pick=-1}
+  const on=new Set(ids.map(a=>a.id)),H1=H,add=(b,a,v)=>{if(on.has(a)&&v>0){b.p[a]=(b.p[a]||0)+v;b.v+=v}},A=new Date(a0);bins=[];
+  if(mode==='d'){for(let h=0;h<24;h++){const s=new Date(A.getFullYear(),A.getMonth(),A.getDate(),h).getTime(),b={v:0,p:{},t:h%6?'':h+'時',n:h+'時台',s};for(const x of rows)add(b,x.a,Math.min(x.e,s+H1)-Math.max(x.s,s));bins.push(b)}}
+  else if(mode==='y')for(let m=0;m<12;m++){const k=A.getFullYear()+'-'+p2(m+1),b={v:0,p:{},t:m%2?'':m+1+'月',n:(m+1)+'月',to:'m',k:k+'-01',s:new Date(A.getFullYear(),m,1).getTime()};for(const d in merged)if(d.startsWith(k))for(const a in merged[d])add(b,a,merged[d][a]);bins.push(b)}
+  else for(let t=a0;t<a1;t=midnight(t,1)){const k=key(t),D=new Date(t),b={v:0,p:{},t:mode==='w'?'日月火水木金土'[D.getDay()]:D.getDate()===1||D.getDate()%5===0&&D.getDate()<30?D.getDate()+'':'',n:k===key(now)?'今日':jp(k),to:'d',k,s:t};for(const a in merged[k])add(b,a,merged[k][a]);bins.push(b)}
+  const max=Math.max(...bins.map(b=>b.v)),M=60e3,step=mode==='d'?30*M:[10,15,30,60,120,180,240,360,480,720,1440,3000,6000,12000,30000].map(x=>x*M).find(x=>max/x<=3)??max/3,top=mode==='d'?H:Math.max(1,Math.ceil(max/step))*step;
+  let grid='';for(let v=0;v<=top;v+=step)grid+=`<i style="bottom:${26+170*v/top}px"><em>${v?dur(v):'0'}</em></i>`;
+  $('bars').className='m'+mode;
+  $('bars').innerHTML=grid+bins.map((b,i)=>`<div class="col${i===pick?' on':''}${b.s<=now&&now<(bins[i+1]?.s??a1)?' now':''}"><div>${ids.filter(a=>b.p[a.id]).map(a=>`<s class="${colorOf(a)}" style="height:${b.p[a.id]/top*100}%"></s>`).reverse().join('')}</div><span>${b.t}</span></div>`).join('');
+  const b=bins[pick],from=Math.min(...sessions.filter(x=>on.has(x.a)).map(x=>x.s),now), /* 平均は、最初の記録がある日(月)から今日までで割る */
+    past=bins.filter((b,i)=>b.s<=now&&(bins[i+1]?.s??a1)>from),best=bins.reduce((x,y)=>y.v>x.v?y:x);
+  $('read').innerHTML=b?`<b>${esc(b.n)}</b><strong>${dur(b.v)}</strong>${b.to&&b.v?`<button class="text" data-go>${b.to==='d'?'この日を見る':'この月を見る'}</button>`:''}<small>${ids.length>1&&b.v?ids.filter(a=>b.p[a.id]).map(a=>`<i class="${colorOf(a)}"></i>${esc(a.name)} ${dur(b.p[a.id])}`).join('　'):''}</small>`
+    :mode==='d'?`<b>いちばん多い時間</b><strong>${esc(best.n)}</strong><small>棒を押すと内訳が出ます</small>`
+    :`<b>${mode==='y'?'1か月平均':'1日平均'}</b><strong>${dur(sum/past.length)}</strong><small>棒を押すと内訳が出ます</small>`;
+  $('bars').setAttribute('aria-label',spanName(a0,a1,now)+'の棒グラフ。最も多いのは'+best.n+'の'+dur(best.v));
+}
 function drawSpan(merged,now){
   const [a0,a1]=range(),k0=key(a0),k1=key(a1),days=Object.keys(merged).filter(k=>k>=k0&&k<k1).sort().reverse(),r=live(),d={};
   for(const k of days)for(const a in merged[k])d[a]=(d[a]||0)+merged[k][a];
@@ -286,7 +308,7 @@ function drawSpan(merged,now){
   for(const b of $('spans').children)b.setAttribute('aria-pressed',b.dataset.m===mode);
   text('date',spanName(a0,a1,now));text('sum',dur(sum));$('addlog').hidden=!acts.length||mode!=='d';
   $('next').disabled=a1>now;$('prev').disabled=a0<=Math.min(now,...sessions.map(x=>x.s));
-  const color=a=>'c'+acts.findIndex(x=>x.id===a.id)%6,one=filter||acts.length<2;
+  const color=colorOf,one=filter||acts.length<2;
   $('mix').hidden=one||ids.length<2;$('mix').innerHTML=ids.map(a=>`<i class="${color(a)}" style="flex-grow:${d[a.id]}"></i>`).join('');
   const rows=mode!=='d'?[]:[...sessions,...(r?[r]:[])].filter(x=>x.s<a1&&x.e>a0).sort((a,b)=>b.s-a.s);
   /* 日なら1回ごとの記録、週と月なら日ごと、年なら月ごと */
@@ -295,6 +317,7 @@ function drawSpan(merged,now){
     if(mode==='y'){const m={};for(const k of days)if(merged[k][a])m[k.slice(0,7)]=(m[k.slice(0,7)]||0)+merged[k][a];return Object.keys(m).map(k=>`<li><button data-to="m" data-k="${k}-01"><span>${+k.slice(5)}月</span><b>${dur(m[k])}</b></button></li>`).join('')}
     return days.filter(k=>merged[k][a]).map(k=>`<li><button data-to="d" data-k="${k}"><span>${k===key(now)?'今日':jp(k)}</span><b>${dur(merged[k][a])}</b></button></li>`).join('');
   };
+  drawGraph(merged,rows,ids,a0,a1,now,sum);
   $('log').innerHTML=!ids.length?'<li class="none">記録はありません</li>':one?inner(ids[0].id,'one'):ids.map(a=>{const o=opened.has(a.id),on=r?.a===a.id&&now<a1&&now>=a0,p=d[a.id]/sum*100;
     return`<li class="grp"><button data-g="${esc(a.id)}" aria-expanded="${o}"><i class="${color(a)}"></i><b>${esc(a.name)}</b><small>${on?'計測中':p<1?'1%未満':Math.round(p)+'%'}</small><span>${dur(d[a.id])}</span>${ICON.down}</button>${o?`<ul>${inner(a.id,a.id)}</ul>`:''}</li>`}).join('');
 }
@@ -313,7 +336,10 @@ function drawLog(){
   const focus=document.activeElement?.dataset?.k;
   $('cells').innerHTML=cells;$('months').innerHTML=months;
   if(focus)$('cells').querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
+  /* マスが半分だけ見えないよう、幅にぴったり収まる大きさにする */
+  const wide=innerWidth>=1000,g0=wide?3:4,c0=wide?14:18,room=$('heat').clientWidth-$('days').offsetWidth-10,n0=Math.floor((room+g0)/(c0+g0));if(n0>0)$('heat').style.setProperty('--c',(room-(n0-1)*g0)/n0+'px');
   if(heatKey!==start+''){heatKey=start+'';$('scr').scrollLeft=1e6}
+  $('scr').onscroll?.();
   drawSpan(merged,now);
 }
 
@@ -358,6 +384,12 @@ $('chips').onclick=e=>{const b=e.target.closest('button');if(b){filter=b.dataset
 $('cells').onclick=e=>{const k=e.target.dataset.k;if(k){day=k;mode='d';store.set('span',mode);drawLog()}};
 $('cells').onkeydown=e=>{const n={ArrowLeft:-7,ArrowRight:7,ArrowUp:-1,ArrowDown:1}[e.key];if(!n)return;e.preventDefault();const c=[...$('cells').children],t=c[c.indexOf(document.activeElement)+n];if(t){day=t.dataset.k;drawLog();$('cells').querySelector('[aria-pressed=true]').scrollIntoView({block:'nearest',inline:'nearest'})}};
 $('spans').onclick=e=>{const m=e.target.dataset.m;if(m){mode=m;store.set('span',m);drawLog()}};
+$('gbtn').onclick=()=>{graph=!graph;pick=-1;store.set('graph',graph);drawLog();if(graph)$('graph').scrollIntoView({block:'nearest'})};
+/* 棒は細いので、縦の帯のどこを押しても、なぞっても選べる */
+const choose=e=>{const c=[...$('bars').querySelectorAll('.col')],i=c.findIndex(x=>e.clientX<x.getBoundingClientRect().right),n=i<0?c.length-1:i;if(n!==pick){pick=n;drawLog()}};
+$('bars').onpointerdown=choose;$('bars').onpointermove=e=>{if(e.pointerType==='mouse'||e.buttons)choose(e)};
+$('bars').onkeydown=e=>{const n={ArrowLeft:-1,ArrowRight:1}[e.key];if(n){e.preventDefault();pick=Math.min(bins.length-1,Math.max(0,pick+n));drawLog()}};
+$('read').onclick=e=>{const b=bins[pick];if(e.target.dataset.go!==undefined&&b){day=b.k;mode=b.to;store.set('span',mode);drawLog()}};
 $('prev').onclick=()=>move(-1);$('next').onclick=()=>move(1);
 $('log').onclick=e=>{const to=e.target.closest('[data-to]');if(to){day=to.dataset.k;mode=to.dataset.to;store.set('span',mode);drawLog();return}
   const g=e.target.closest('button')?.dataset.g;if(g){opened.has(g)?opened.delete(g):opened.add(g);drawLog();[...$('log').querySelectorAll('[data-g]')].find(b=>b.dataset.g===g)?.focus({preventScroll:true});return}
@@ -395,6 +427,10 @@ $('logout').onclick=async()=>{
 
 /* PC: スペースキーで開始と停止 */
 addEventListener('keydown',e=>{if(e.code!=='Space'||e.repeat||tab!=='timer'||!sel||document.querySelector('dialog[open]')||e.target.closest?.('button,input,select,a'))return;e.preventDefault();toggle(sel)});
+
+/* 左に隠れた月の名前は、文字が欠けて見えるので消す */
+const trim=()=>{const x=$('scr').scrollLeft;for(const m of $('months').children)m.style.visibility=m.offsetLeft<x-1?'hidden':''};
+$('scr').onscroll=trim;
 
 let minute=0;
 setInterval(()=>{
