@@ -1,7 +1,7 @@
 /* 本体は端末のキャッシュからすぐ返す。ファイルを変えたら必ず C の番号を上げる（上げないと更新が届かない）。
    新しい版は裏で取り込み、次に開いたときから使う。ログインと記録の通信には触れない */
-importScripts('config.js?13','card.js?13');
-const C='work-timer-v13',F='work-timer-fonts';
+importScripts('config.js?14','card.js?14');
+const C='work-timer-v14',F='work-timer-fonts';
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(['./','index.html','app.js','config.js','cloud.js','card.js','manifest.webmanifest','icons/icon-192.png','icons/icon-180.png','icons/start.png','icons/stop.png','icons/badge.png'].map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('work-timer-')&&n!==C&&n!==F).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{
@@ -12,7 +12,9 @@ self.addEventListener('fetch',e=>{
   e.respondWith(caches.open(C).then(async c=>await c.match(r,{ignoreSearch:true})||fetch(r).catch(async()=>r.mode==='navigate'&&await c.match('./')||Response.error())));
 });
 self.addEventListener('notificationclick',e=>{
-  if(e.action==='start'||e.action==='stop'){e.waitUntil(press(e.action,e.notification));return}
+  /* パネルを押したら開始・停止。通知に書いてあるとおりの操作だけをする */
+  const go=e.notification.data?.do;if(go&&e.action!=='open'){e.waitUntil(press(go,e.notification));return}
+  if(go){e.waitUntil(clients.matchAll({type:'window'}).then(w=>w[0]?w[0].focus():clients.openWindow('./')));return}
   e.notification.close();e.waitUntil(clients.matchAll({type:'window'}).then(w=>w[0]?w[0].focus():clients.openWindow('./')))});
 self.addEventListener('sync',e=>{if(e.tag==='wt')e.waitUntil(send())});
 

@@ -30,16 +30,16 @@ self.wt=(()=>{
     const sum=p.total+(on?now-t.s:0),done=(p.k===key(now)?p.done:0)+(on?now-Math.max(t.s,t0):0),left=p.goal-sum;
     const days=Math.round((p.end-t0)/864e5),need=days>0?Math.max(0,p.goal-(sum-done))/days:0,rem=need-done;
     const up=ms=>dur(Math.ceil(ms/60e3)*60e3);
-    const v={on,name:p.name,ratio:need?Math.min(1,done/need):Math.min(1,sum/p.goal)};let body;
-    if(left<=0){v.cap='目標';v.big='達成';v.ratio=1;body='目標の'+dur(p.goal)+'を達成'}
-    else if(!need){v.cap='残り';v.big=dur(left);body='残り'+dur(left)}
-    else if(rem<=0){v.cap='今日の分';v.big='達成';body='今日の分は達成'}
-    else if(on&&now+rem<next){v.cap='今日の分は';v.big=hm(now+rem);v.unit='に達成';body='今日の分は '+hm(now+rem)+' に達成'}
-    else{v.cap='今日の分は';v.big='あと'+up(rem);body='今日の分は あと'+up(rem)}
+    const v={on,name:p.name,ratio:need?Math.min(1,done/need):Math.min(1,sum/p.goal)};
+    if(left<=0){v.cap='目標';v.big='達成';v.ratio=1}
+    else if(!need){v.cap='残り';v.big=dur(left)}
+    else if(rem<=0){v.cap='今日の分';v.big='達成'}
+    else if(on&&now+rem<next){v.cap='今日の分は';v.big=hm(now+rem);v.unit='に達成'}
+    else{v.cap='今日の分は';v.big='あと'+up(rem)}
     v.l=on?hm(t.s)+' 開始':'今日 '+dur(done)+(need?' / '+up(need):'');
     v.r=(on?hm(now)+'時点 ':'')+'残り'+(left>0?dur(left):'なし');
-    return{title:p.name+(on?'を計測中':'は停止中'),body,v,
-      options:{tag:'wt-card',silent:true,badge:'icons/badge.png',timestamp:on?t.s:now,actions:[on?{action:'stop',title:'■ 停止する'}:{action:'start',title:'▶ 開始する'}]}};
+    return{title:p.name+(on?'を計測中':'は停止中'),v,
+      options:{tag:'wt-card',silent:true,badge:'icons/badge.png',timestamp:on?t.s:now,data:{do:on?'stop':'start'},actions:[{action:'open',title:'アプリを開く'}]}};
   }
   const FONT='"Noto Sans JP","Noto Sans CJK JP",sans-serif';
   async function url(c){
@@ -47,32 +47,34 @@ self.wt=(()=>{
     for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode(...b.subarray(i,i+8192));
     return'data:image/png;base64,'+btoa(s);
   }
-  /* 広げたときの大きなパネル */
+  /* 広げたときの大きなパネル。画像の一部だけを押す判定はできないので、どこを押しても開始・停止になる（sw.js） */
   function panel(v){
-    const W=1080,Hh=440,c=new OffscreenCanvas(W,Hh),x=c.getContext('2d'),P=60;
+    const W=1080,Hh=600,c=new OffscreenCanvas(W,Hh),x=c.getContext('2d'),P=52;
     const put=(t,X,Y,size,col,w=500,al='left',max=W)=>{x.textAlign=al;do{x.font=w+' '+size+'px '+FONT}while(x.measureText(t).width>max&&(size-=2)>20);x.fillStyle=col;x.fillText(t,X,Y);return x.measureText(t).width};
+    const box=(X,Y,w,h,r,col)=>{x.beginPath();x.roundRect(X,Y,w,h,r);x.fillStyle=col;x.fill()};
     x.fillStyle='#121115';x.fillRect(0,0,W,Hh);
-    put(v.cap,P,92,46,'#c9c6d2');
-    x.beginPath();x.roundRect(W-P-190,42,190,68,34);x.fillStyle=v.on?'#a98bff':'#2b2a30';x.fill();
-    put(v.on?'計測中':'停止中',W-P-95,90,40,v.on?'#140b2e':'#d8d5e0',700,'center');
-    const w=put(v.big,P,248,148,'#fff',700,'left',W-P*2-(v.unit?230:0));if(v.unit)put(v.unit,P+w+20,248,60,'#fff',600);
-    x.beginPath();x.roundRect(P,292,W-P*2,26,13);x.fillStyle='#34313d';x.fill();
-    if(v.ratio>0){x.beginPath();x.roundRect(P,292,Math.max(26,(W-P*2)*v.ratio),26,13);x.fillStyle='#a98bff';x.fill()}
-    const lw=put(v.l,P,388,42,'#e6e3ec');put(v.r,W-P,388,42,'#c9c6d2',500,'right',W-P*2-lw-30);
+    put(v.cap,P,84,46,'#c9c6d2');
+    const w=put(v.big,P,234,144,'#fff',700,'left',W-P*2-(v.unit?230:0));if(v.unit)put(v.unit,P+w+20,234,60,'#fff',600);
+    box(P,272,W-P*2,24,12,'#34313d');if(v.ratio>0)box(P,272,Math.max(24,(W-P*2)*v.ratio),24,12,'#a98bff');
+    const lw=put(v.l,P,360,42,'#e6e3ec');put(v.r,W-P,360,42,'#c9c6d2',500,'right',W-P*2-lw-30);
+    const Y=400,h=156,m=Y+h/2,ink='#140b2e';box(P,Y,W-P*2,h,h/2,v.on?'#f1f0f4':'#a98bff');
+    if(v.on)box(W/2-126,m-28,56,56,10,ink);
+    else{x.beginPath();x.moveTo(W/2-120,m-34);x.lineTo(W/2-120,m+34);x.lineTo(W/2-64,m);x.closePath();x.fillStyle=x.strokeStyle=ink;x.lineWidth=8;x.lineJoin='round';x.fill();x.stroke()}
+    put(v.on?'停止':'開始',W/2-36,m+25,72,ink,700);
     return url(c);
   }
-  /* 右の小さな絵。ボタンに見えないよう、今日の進み具合の輪にする。計測中は古くならないよう輪だけにする */
+  /* 右の小さな絵。ボタンに見えないようにする。停止中は今日の進み具合、計測中は時計 */
   function ring(v){
     const c=new OffscreenCanvas(192,192),x=c.getContext('2d');x.fillStyle='#121115';x.fillRect(0,0,192,192);
-    x.lineWidth=20;x.lineCap='round';x.beginPath();x.arc(96,96,72,0,7);x.strokeStyle=v.on?'#a98bff':'#34313d';x.stroke();
-    if(!v.on&&v.ratio>0){x.beginPath();x.arc(96,96,72,-Math.PI/2,-Math.PI/2+Math.PI*2*v.ratio);x.strokeStyle='#a98bff';x.stroke()}
-    x.textAlign='center';x.textBaseline='middle';x.fillStyle='#fff';
-    if(v.on){x.font='700 34px '+FONT;x.fillText('計測中',96,98)}else{x.font='700 '+(v.ratio<1?46:38)+'px '+FONT;x.fillText(Math.floor(v.ratio*100)+'%',96,100)}
+    x.lineWidth=20;x.lineCap=x.lineJoin='round';x.beginPath();x.arc(96,96,72,0,7);x.strokeStyle=v.on?'#a98bff':'#34313d';x.stroke();
+    if(v.on){x.lineWidth=14;x.beginPath();x.moveTo(96,58);x.lineTo(96,98);x.lineTo(122,114);x.strokeStyle='#fff';x.stroke();return url(c)}
+    if(v.ratio>0){x.beginPath();x.arc(96,96,72,-Math.PI/2,-Math.PI/2+Math.PI*2*v.ratio);x.strokeStyle='#a98bff';x.stroke()}
+    x.textAlign='center';x.textBaseline='middle';x.fillStyle='#fff';x.font='700 '+(v.ratio<1?46:38)+'px '+FONT;x.fillText(Math.floor(v.ratio*100)+'%',96,100);
     return url(c);
   }
   async function show(reg,p){
-    const c=card(p,Date.now()),o={body:c.body,...c.options,icon:'icons/icon-192.png'};
-    try{[o.image,o.icon]=await Promise.all([panel(c.v),ring(c.v)])}catch(e){console.warn(e)}
+    const c=card(p,Date.now()),o={...c.options,icon:'icons/icon-192.png'};
+    try{[o.image,o.icon]=await Promise.all([panel(c.v),ring(c.v)])}catch(e){console.warn(e);o.body=c.v.cap+' '+c.v.big+(c.v.unit??'')}
     return reg.showNotification(c.title,o);
   }
   return{update,read,close,card,panel,ring,show};
