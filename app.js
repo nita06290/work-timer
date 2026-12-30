@@ -3,7 +3,9 @@
 const $=id=>document.getElementById(id), H=3600e3;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const p2=n=>String(n).padStart(2,'0');
-const store={get(k,d){try{return JSON.parse(localStorage.getItem('wt-'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('wt-'+k,JSON.stringify(v))}catch{}}};
+/* Androidアプリの中では window.Native がある（android/）。保存と通知はアプリ側が受け持つ */
+const APP=window.Native;
+const store=APP?{get(k,d){try{return JSON.parse(APP.get('wt-'+k))??d}catch{return d}},set(k,v){APP.set('wt-'+k,JSON.stringify(v))}}:{get(k,d){try{return JSON.parse(localStorage.getItem('wt-'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('wt-'+k,JSON.stringify(v))}catch{}}};
 const key=t=>{const d=new Date(t);return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())};
 const midnight=(t,add=0)=>{const d=new Date(t);return new Date(d.getFullYear(),d.getMonth(),d.getDate()+add).getTime()};
 const clock=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return Math.floor(s/3600)+':'+p2(Math.floor(s/60)%60)+':'+p2(s%60)};
@@ -124,15 +126,17 @@ function runQuick(){
 }
 
 /* 通知の操作パネル（Androidのみ）。通知のボタンは sw.js が受けて inbox に入れ、ここで取り込む */
-const CARD=/Android/.test(navigator.userAgent)&&'serviceWorker' in navigator&&!!window.Notification;
+const CARD=!APP&&/Android/.test(navigator.userAgent)&&'serviceWorker' in navigator&&!!window.Notification;
 let cardBusy=null,cardAgain=false,cardForce=false,cardLast='';
 const cardOn=()=>store.get('card',true)&&Notification.permission==='granted';
-function askCard(){if(CARD&&store.get('card',true)&&Notification.permission==='default')Notification.requestPermission().then(()=>{drawCardSw();saveCard(true)}).catch(()=>{})}
+function askCard(){if(APP){if(store.get('card',true))APP.askNotify();return}if(CARD&&store.get('card',true)&&Notification.permission==='default')Notification.requestPermission().then(()=>{drawCardSw();saveCard(true)}).catch(()=>{})}
 function snap(){
   const a=cfg&&acts.find(x=>x.id===(st.timer.on?st.timer.a:sel));if(!a)return null;
-  const k=key(Date.now()),[y,m,d]=(a.due||yearEnd()).split('-').map(Number),t=st.timer;
-  return{uid:cfg.uid,a:a.id,name:a.name,goal:a.goal,total:total[a.id]||0,k,done:byDay[k]?.[a.id]||0,end:new Date(y,m-1,d+1).getTime(),timer:t.on?{on:true,id:t.id,a:t.a,s:t.s}:{on:false},pending:ops.length>0};
+  const k=key(Date.now()),t=st.timer;
+  return{uid:cfg.uid,a:a.id,name:a.name,goal:a.goal,total:total[a.id]||0,k,done:byDay[k]?.[a.id]||0,end:dueEnd(a),timer:t.on?{on:true,id:t.id,a:t.a,s:t.s}:{on:false},pending:ops.length>0,
+    ...(APP&&{warns:acts.filter(x=>x.warn).map(x=>({a:x.id,name:x.name,goal:x.goal,total:total[x.id]||0,k,done:byDay[k]?.[x.id]||0,end:dueEnd(x),warn:x.warn*H}))})};
 }
+function dueEnd(a){const [y,m,d]=(a.due||yearEnd()).split('-').map(Number);return new Date(y,m-1,d+1).getTime()}
 function take(list){
   list=list.filter(x=>x.uid===cfg?.uid);if(!list.length)return;
   const sent=list.filter(x=>x.sent);if(sent.length){st=structuredClone(base);sent.forEach(x=>apply(x.op));base=st}
@@ -151,14 +155,16 @@ async function cardStep(){
   }
 }
 function saveCard(force){
+  if(APP){for(;;){const {inbox}=JSON.parse(APP.read());if(inbox.length)take(inbox);if(APP.save(JSON.stringify(store.get('card',true)?snap():null),inbox.length))break}return Promise.resolve()}
   if(!CARD)return Promise.resolve();
   if(force)cardForce=true;if(cardBusy){cardAgain=true;return cardBusy}
   return cardBusy=(async()=>{do{cardAgain=false;try{await cardStep()}catch(e){console.warn(e)}}while(cardAgain);cardBusy=null})();
 }
 /* 日付が変わっても古い数字が残らないよう、ときどき裏で描き直してもらう（間隔はChromeが決める） */
 if(CARD)navigator.serviceWorker.ready.then(r=>r.periodicSync?.register('wt-card',{minInterval:6*H})).catch(()=>{});
-function drawCardSw(){const b=$('cardsw');b.hidden=!CARD;if(CARD)b.textContent='通知での開始・停止：'+(cardOn()?'オン':'オフ')}
+function drawCardSw(){const b=$('cardsw');b.hidden=!CARD&&!APP;if(APP){b.textContent='通知での開始・停止：'+(!store.get('card',true)?'オフ':APP.canNotify()?'オン':'許可が必要です');return}if(CARD)b.textContent='通知での開始・停止：'+(cardOn()?'オン':'オフ')}
 $('cardsw').onclick=async()=>{
+  if(APP){if(store.get('card',true)&&!APP.canNotify())APP.openNotify();else{store.set('card',!store.get('card',true));askCard()}drawCardSw();saveCard(true);return}
   if(cardOn())store.set('card',false);
   else{store.set('card',true);if(await Notification.requestPermission()!=='granted'){text('note','スマホの設定で、このアプリの通知を許可してください。');$('note').hidden=false;scrollTo(0,0)}}
   drawCardSw();saveCard(true);
@@ -236,6 +242,7 @@ function drawAlert(){
   b.innerHTML=`<span>「${esc(x.a.name)}」今日の分はあと${dur(x.rem)}。${x.late?'今日中には終わらない時間です':hm(x.by)+'までに始めると間に合います'}</span><span>開始</span>`;
 }
 function notify(){
+  if(APP)return; /* アプリ側が、閉じている間も時刻どおりに知らせる */
   const k=key(Date.now()),sent=store.get('sent',{});if(sent.k!==k){sent.k=k;sent.ids=[]}
   for(const x of due()){
     if(sent.ids.includes(x.a.id))continue;sent.ids.push(x.a.id);
@@ -360,10 +367,12 @@ addEventListener('storage',e=>{if(/^wt-(base|ops|cfg)$/.test(e.key)&&!busy){base
 derive();draw();drawCardSw();
 /* 通知での操作を取り込んでから、ショートカットの操作をする */
 if(CARD)navigator.serviceWorker.addEventListener('message',()=>saveCard());
-if(CARD)Promise.race([saveCard(true),new Promise(r=>setTimeout(r,1500))]).then(runQuick);else runQuick();
+if(CARD)Promise.race([saveCard(true),new Promise(r=>setTimeout(r,1500))]).then(runQuick);else{saveCard(true);runQuick()}
+/* 通知のボタンが押されたとき、画面に戻ったときにアプリ側から呼ばれる */
+if(APP)window.onNative=()=>{drawCardSw();saveCard(true);draw();sync()};
 /* 画面を出してから、ログインと同期の部品を読み込む */
 requestAnimationFrame(()=>setTimeout(()=>cloud.start(onUser)));setTimeout(()=>cloud.start(onUser),1000);
 try{localStorage.removeItem('wt-shas')}catch{}
 navigator.storage?.persist?.();
-if('serviceWorker' in navigator&&location.protocol==='https:'||location.hostname==='127.0.0.1')navigator.serviceWorker.register('sw.js');
+if(!APP&&('serviceWorker' in navigator&&location.protocol==='https:'||location.hostname==='127.0.0.1'))navigator.serviceWorker.register('sw.js');
 }

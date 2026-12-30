@@ -1,7 +1,7 @@
 /* 本体は端末のキャッシュからすぐ返す。ファイルを変えたら必ず C の番号を上げる（上げないと更新が届かない）。
    新しい版は裏で取り込み、次に開いたときから使う。ログインと記録の通信には触れない */
-importScripts('config.js?16','card.js?16');
-const C='work-timer-v16',F='work-timer-fonts';
+importScripts('config.js?17','card.js?17');
+const C='work-timer-v17',F='work-timer-fonts';
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(['./','index.html','app.js','config.js','cloud.js','card.js','manifest.webmanifest','icons/icon-192.png','icons/icon-180.png','icons/start.png','icons/stop.png','icons/badge.png'].map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('work-timer-')&&n!==C&&n!==F).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{

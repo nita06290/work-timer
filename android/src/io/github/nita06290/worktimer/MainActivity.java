@@ -1,0 +1,76 @@
+package io.github.nita06290.worktimer;
+import android.app.*;import android.content.*;import android.content.res.Configuration;import android.net.Uri;import android.os.*;import android.view.*;import android.webkit.*;import android.widget.Toast;
+import java.io.*;import java.security.SecureRandom;import org.json.*;
+/** 画面はサイトと同じもの（assets/web）を WebView で出す。外のページは中では開かない */
+public class MainActivity extends Activity {
+  static final String BASE="https://appassets.androidplatform.net/",SITE="https://nita06290.github.io/work-timer/";
+  static volatile boolean live;static MainActivity me;
+  WebView web;
+  static void poke(){final MainActivity m=me;if(m!=null)m.js("window.onNative&&onNative()");}
+  void js(final String s){runOnUiThread(new Runnable(){public void run(){if(web!=null)web.evaluateJavascript(s,null);}});}
+  boolean canNotify(){try{return(Boolean)NotificationManager.class.getMethod("areNotificationsEnabled").invoke(Panel.nm(this));}catch(ReflectiveOperationException e){return true;}}
+
+  @Override protected void onCreate(Bundle b){
+    super.onCreate(b);me=this;boolean night=(getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
+    if(!night)getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|0x10);
+    web=new WebView(this);web.setBackgroundColor(night?0xff121115:0xffffffff);web.setOverScrollMode(View.OVER_SCROLL_NEVER);setContentView(web);
+    WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setTextZoom(100);
+    web.addJavascriptInterface(new Bridge(),"Native");
+    web.setWebViewClient(new WebViewClient(){
+      @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest r){
+        Uri u=r.getUrl();if(!"appassets.androidplatform.net".equals(u.getHost()))return null;
+        String p=u.getPath();if(p==null||p.equals("/"))p="/index.html";String t=p.endsWith(".html")?"text/html":p.endsWith(".js")?"text/javascript":p.endsWith(".png")?"image/png":"application/octet-stream";
+        try{if(p.contains(".."))throw new IOException();return new WebResourceResponse(t,t.startsWith("text")?"utf-8":null,getAssets().open("web"+p));}
+        catch(IOException e){return new WebResourceResponse("text/plain","utf-8",404,"Not Found",null,new ByteArrayInputStream(new byte[0]));}
+      }
+      @SuppressWarnings("deprecation") @Override public boolean shouldOverrideUrlLoading(WebView v,String u){return !u.startsWith(BASE);}
+    });
+    web.setWebChromeClient(new WebChromeClient());
+    web.loadUrl(BASE);SyncJob.often(this);login(getIntent());
+  }
+  @Override protected void onNewIntent(Intent i){super.onNewIntent(i);login(i);}
+  @Override protected void onResume(){super.onResume();live=true;js("window.onNative&&onNative()");}
+  @Override protected void onPause(){super.onPause();live=false;SyncJob.soon(this);}
+  @Override protected void onDestroy(){if(me==this)me=null;if(web!=null){web.destroy();web=null;}super.onDestroy();}
+  @Override public void onBackPressed(){moveTaskToBack(true);}
+  @Override public void onRequestPermissionsResult(int r,String[] p,int[] g){js("window.onNative&&onNative()");}
+
+  /** サイトでログインした結果を受け取る。自分が開いたときの合言葉と一致するものだけ使う */
+  void login(Intent i){
+    if(i==null||!Intent.ACTION_VIEW.equals(i.getAction())||(i.getFlags()&Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)!=0)return;
+    final String state=i.getStringExtra("state"),token=i.getStringExtra("token"),want=Store.pref(this,"state").getString("s",null);setIntent(new Intent());
+    if(state==null||token==null||want==null||!want.equals(state)){Toast.makeText(this,"ログインできませんでした。もう一度「Googleでログイン」を押してください。",Toast.LENGTH_LONG).show();return;}
+    Store.pref(this,"state").edit().clear().commit();
+    new Thread(new Runnable(){public void run(){
+      try{JSONObject r=Net.exchange(token);synchronized(Net.ONE){Net.keep(getApplicationContext(),r);}js("cloud.signed()");}
+      catch(final Exception e){runOnUiThread(new Runnable(){public void run(){Toast.makeText(MainActivity.this,"ログインできませんでした。電波を確認して、もう一度お試しください。",Toast.LENGTH_LONG).show();}});}
+    }}).start();
+  }
+
+  final class Bridge {
+    final Context c=getApplicationContext();
+    @JavascriptInterface public String get(String k){return Store.pref(c,"web").getString(k,null);}
+    @JavascriptInterface public void set(String k,String v){Store.pref(c,"web").edit().putString(k,v).commit();}
+    @JavascriptInterface public String read(){synchronized(Store.class){return Store.read(c).toString();}}
+    /** 取り込んだ n 件を消して snap を置き換える。その間に新しい操作が入っていたら false */
+    @JavascriptInterface public boolean save(String snap,int n){
+      synchronized(Store.class){try{
+        JSONObject d=Store.read(c);JSONArray in=d.getJSONArray("inbox"),rest=new JSONArray();for(int i=n;i<in.length();i++)rest.put(in.get(i));
+        d.put("inbox",rest);if(rest.length()==0){if("null".equals(snap))d.remove("snap");else d.put("snap",new JSONObject(snap));}
+        Store.write(c,d);if(rest.length()>0)return false;
+      }catch(JSONException e){return true;}}
+      Panel.show(c,true);return true;
+    }
+    @JavascriptInterface public String user(){SharedPreferences s=Store.pref(c,"login");if(s.getString("refresh",null)==null)return null;try{return new JSONObject().put("uid",s.getString("uid","")).put("email",s.getString("email","")).toString();}catch(JSONException e){return null;}}
+    @JavascriptInterface public void login(){
+      byte[] b=new byte[16];new SecureRandom().nextBytes(b);StringBuilder h=new StringBuilder();for(byte x:b)h.append(String.format("%02x",x));
+      Store.pref(c,"state").edit().putString("s",h.toString()).commit();
+      try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(SITE+"app-login.html?state="+h)));}catch(ActivityNotFoundException e){}
+    }
+    @JavascriptInterface public void logout(){synchronized(Net.ONE){Store.pref(c,"login").edit().clear().commit();}}
+    @JavascriptInterface public void token(final int id){new Thread(new Runnable(){public void run(){String t=null,e="offline";try{t=Net.token(c);}catch(Net.Denied x){e="unauth";}catch(Exception x){}js("cloud.got("+id+","+(t==null?"null":JSONObject.quote(t))+",'"+e+"')");}}).start();}
+    @JavascriptInterface public boolean canNotify(){return MainActivity.this.canNotify();}
+    @JavascriptInterface public void askNotify(){runOnUiThread(new Runnable(){public void run(){if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0)requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},1);}});}
+    @JavascriptInterface public void openNotify(){startActivity(new Intent("android.settings.APP_NOTIFICATION_SETTINGS").putExtra("android.provider.extra.APP_PACKAGE",getPackageName()));}
+  }
+}
