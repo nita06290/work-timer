@@ -35,6 +35,6 @@ K=$(where 'text=.[^>]*開始');echo "lock pos $K" >> $O/pos.txt;adb shell input 
 adb shell input tap $K;sleep 3;$F dump --es tag 7lock-stop;shot k3;adb shell dumpsys window | grep -E "mDreamingLockscreen|isKeyguardShowing|mShowingLockscreen" >> $O/pos.txt
 adb shell locksettings clear --old 1111
 # 通知を横に払って消す → 時刻の更新では戻らない → 起動で戻る
-adb shell input keyevent HOME;card 10 0 0 x;shade;adb shell input swipe 200 $(echo $B | cut -d' ' -f2) 1060 $(echo $B | cut -d' ' -f2) 150;sleep 2;$F dump --es tag 8swiped;$F tick;sleep 2;$F dump --es tag 9tick
+adb shell input keyevent HOME;card 10 0 0 x;shade;Y=$(echo $C | cut -d' ' -f2);adb shell input swipe 300 $Y 1070 $Y 120;sleep 2;$F dump --es tag 8swiped;$F tick;sleep 2;$F dump --es tag 9tick
 adb root;sleep 4;adb shell am broadcast -a android.intent.action.BOOT_COMPLETED -p $P;sleep 2;$F dump --es tag 10boot
 adb logcat -d | grep -E "chromium|DBG|CHK|FATAL|AndroidRuntime|worktimer|cr_|System.err" | tail -400 > $O/device.txt
