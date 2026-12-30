@@ -3,18 +3,21 @@ import android.content.*;import java.io.*;import java.net.*;import java.util.*;i
 /** ログイン情報と通信。更新用の鍵はこのアプリの中だけに置く */
 final class Net {
   static final String KEY="AIzaSyAnIR5H9JRBLvFP1dKNvqocyw9k9x8GPxI",PROJECT="work-timer-d987e",HOST="https://firestore.googleapis.com";
+  /** 鍵が「自分のサイトからだけ」に制限されていても使えるよう、どのサイトのアプリかを名乗る */
+  static final String FROM=MainActivity.SITE;
   static final Object ONE=new Object();
   static final class Denied extends IOException{Denied(String m){super(m);}}
   static String http(String url,String body,String type,String token) throws IOException{
-    HttpURLConnection h=(HttpURLConnection)new URL(url).openConnection();h.setConnectTimeout(6000);h.setReadTimeout(10000);h.setUseCaches(false);
+    HttpURLConnection h=(HttpURLConnection)new URL(url).openConnection();h.setConnectTimeout(6000);h.setReadTimeout(10000);h.setUseCaches(false);h.setRequestProperty("Referer",FROM);
     try{
       if(token!=null)h.setRequestProperty("Authorization","Bearer "+token);
       if(body!=null){h.setDoOutput(true);h.setRequestProperty("Content-Type",type);OutputStream o=h.getOutputStream();o.write(body.getBytes("UTF-8"));o.close();}
       int s=h.getResponseCode();InputStream i=s<400?h.getInputStream():h.getErrorStream();ByteArrayOutputStream b=new ByteArrayOutputStream();byte[] q=new byte[8192];int n;if(i!=null)while((n=i.read(q))>0)b.write(q,0,n);
-      if(s==404)return null;if(s>=400){String m=b.toString("UTF-8");if(s==401||s==403||m.contains("TOKEN_EXPIRED")||m.contains("USER_")||m.contains("INVALID_REFRESH_TOKEN"))throw new Denied("HTTP "+s);throw new IOException("HTTP "+s);}
+      if(s==404)return null;if(s>=400){String m=b.toString("UTF-8"),w="HTTP "+s+" "+reason(m);if(s==401||s==403||m.contains("TOKEN_EXPIRED")||m.contains("USER_")||m.contains("INVALID_REFRESH_TOKEN"))throw new Denied(w);throw new IOException(w);}
       return b.toString("UTF-8");
     }finally{h.disconnect();}
   }
+  static String reason(String m){try{String x=new JSONObject(m).getJSONObject("error").optString("message");return x.length()>160?x.substring(0,160):x;}catch(JSONException e){return "";}}
   static JSONObject exchange(String refresh) throws IOException,JSONException{String r=http("https://securetoken.googleapis.com/v1/token?key="+KEY,"grant_type=refresh_token&refresh_token="+URLEncoder.encode(refresh,"UTF-8"),"application/x-www-form-urlencoded",null);if(r==null)throw new IOException("404");return new JSONObject(r);}
   static String email(String jwt){try{return new JSONObject(new String(android.util.Base64.decode(jwt.split("\\.")[1],android.util.Base64.URL_SAFE),"UTF-8")).optString("email");}catch(Exception e){return "";}}
   static void keep(Context c,JSONObject r) throws JSONException{

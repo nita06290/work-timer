@@ -1,5 +1,5 @@
 package io.github.nita06290.worktimer;
-import android.app.*;import android.content.*;import android.content.res.Configuration;import android.net.Uri;import android.os.*;import android.view.*;import android.webkit.*;import android.widget.Toast;
+import android.app.*;import android.content.*;import android.content.res.Configuration;import android.net.Uri;import android.os.*;import android.view.*;import android.webkit.*;
 import java.io.*;import java.security.SecureRandom;import org.json.*;
 /** 画面はサイトと同じもの（assets/web）を WebView で出す。外のページは中では開かない */
 public class MainActivity extends Activity {
@@ -39,15 +39,20 @@ public class MainActivity extends Activity {
   void login(Intent i){
     if(i==null||!Intent.ACTION_VIEW.equals(i.getAction())||(i.getFlags()&Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)!=0)return;
     final String state=i.getStringExtra("state"),token=i.getStringExtra("token"),want=Store.pref(this,"state").getString("s",null);setIntent(new Intent());
-    if(state==null||token==null||want==null||!want.equals(state)){Toast.makeText(this,"ログインできませんでした。もう一度「Googleでログイン」を押してください。",Toast.LENGTH_LONG).show();return;}
-    Store.pref(this,"state").edit().clear().commit();
+    if(state==null||token==null||want==null||!want.equals(state)){why("受け渡しに失敗しました（"+(token==null?"ログイン情報なし":want==null?"合言葉なし":"合言葉の不一致")+"）。もう一度「Googleでログイン」を押してください。");return;}
+    Store.pref(this,"state").edit().clear().commit();why("ログインを確認しています");
     new Thread(new Runnable(){public void run(){
-      try{JSONObject r=Net.exchange(token);synchronized(Net.ONE){Net.keep(getApplicationContext(),r);}js("cloud.signed()");}
-      catch(final Exception e){runOnUiThread(new Runnable(){public void run(){Toast.makeText(MainActivity.this,"ログインできませんでした。電波を確認して、もう一度お試しください。",Toast.LENGTH_LONG).show();}});}
+      try{JSONObject r=Net.exchange(token);synchronized(Net.ONE){Net.keep(getApplicationContext(),r);}why("");js("cloud.signed()");}
+      catch(Exception e){why("ログインを確認できませんでした（"+(e.getMessage()==null?e.getClass().getSimpleName():e.getMessage())+"）");}
     }}).start();
   }
 
+  /** ログイン画面に理由を出す。画面の読み込み前でも、あとから why() で読める */
+  volatile String why="";
+  void why(String m){why=m;js("window.cloudWhy&&cloudWhy()");}
+
   final class Bridge {
+    @JavascriptInterface public String why(){return why;}
     final Context c=getApplicationContext();
     @JavascriptInterface public String get(String k){return Store.pref(c,"web").getString(k,null);}
     @JavascriptInterface public void set(String k,String v){Store.pref(c,"web").edit().putString(k,v).commit();}

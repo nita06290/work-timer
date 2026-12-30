@@ -12,17 +12,19 @@ const cloud=(()=>{
   const token=()=>new Promise((ok,ng)=>{const i=++seq;wait[i]=[ok,ng];Native.token(i)});
   async function call(path,body,query=''){
     const r=await fetch(API+path+query,{method:body?'POST':'GET',cache:'no-store',headers:{authorization:'Bearer '+await token(),...(body&&{'content-type':'application/json'})},body:body&&JSON.stringify(body)});
-    if(!r.ok)throw fail(r.status===401||r.status===403?'permission':'http-'+r.status);return r.json();
+    if(!r.ok){let m='';try{const j=await r.json();m=(j.error??j[0]?.error)?.message??''}catch{}throw fail(r.status===401||r.status===403?'permission':'http-'+r.status,'HTTP '+r.status+' '+m.slice(0,160))}return r.json();
   }
   async function list(u){
     const d={};let page='';
     do{const r=await call(dir(u),null,'?pageSize=300'+(page&&'&pageToken='+encodeURIComponent(page)));for(const x of r.documents??[])d[last(x.name)]=decs(x.fields);page=r.nextPageToken||''}while(page);
     return d;
   }
+  const say=m=>{const e=document.querySelector('#login .err');e.textContent=m;e.hidden=!m};
+  window.cloudWhy=()=>say(Native.why());
   const user=()=>JSON.parse(Native.user()||'null');
   const c={
     on:true,ready:false,
-    async start(onUser){if(c.ready)return;c.ready=true;change=()=>onUser(user());change()},
+    async start(onUser){if(c.ready)return;c.ready=true;change=()=>onUser(user());cloudWhy();change()},
     login(){Native.login()},
     logout(){stop();Native.logout()},
     listen(u,next,bad){
@@ -30,7 +32,7 @@ const cloud=(()=>{
       const run=async()=>{
         if(!on||document.hidden)return;if(busy){again=true;return}busy=true;
         /* 読んでいる間に自分が書いたら、古い内容かもしれないので読み直す */
-        try{let d,w;do{w=writes;d=await list(u)}while(w!==writes);if(on)next(d)}catch(e){if(on&&/permission|unauth/.test(e.code))bad(e)}
+        try{let d,w;do{w=writes;d=await list(u)}while(w!==writes);if(on)next(d)}catch(e){if(on&&/permission|unauth/.test(e.code)){say('記録を読み込めませんでした（'+e.message+'）');bad(e)}}
         busy=false;if(again){again=false;run()}
       };
       const t=setInterval(run,20000);document.addEventListener('visibilitychange',run);
@@ -49,7 +51,7 @@ const cloud=(()=>{
       }
     },
     /* アプリ側から呼ばれる */
-    got(i,tok,err){const w=wait[i];delete wait[i];if(w)tok?w[0](tok):w[1](fail(err||'offline'))},
+    got(i,tok,err){const w=wait[i];delete wait[i];if(w)tok?w[0](tok):w[1](fail(err||'offline',err==='unauth'?'ログインの期限切れ':''))},
     signed(){change()},
   };
   return c;
