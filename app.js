@@ -155,6 +155,8 @@ function saveCard(force){
   if(force)cardForce=true;if(cardBusy){cardAgain=true;return cardBusy}
   return cardBusy=(async()=>{do{cardAgain=false;try{await cardStep()}catch(e){console.warn(e)}}while(cardAgain);cardBusy=null})();
 }
+/* 日付が変わっても古い数字が残らないよう、ときどき裏で描き直してもらう（間隔はChromeが決める） */
+if(CARD)navigator.serviceWorker.ready.then(r=>r.periodicSync?.register('wt-card',{minInterval:6*H})).catch(()=>{});
 function drawCardSw(){const b=$('cardsw');b.hidden=!CARD;if(CARD)b.textContent='通知での開始・停止：'+(cardOn()?'オン':'オフ')}
 $('cardsw').onclick=async()=>{
   if(cardOn())store.set('card',false);
@@ -175,6 +177,7 @@ function draw(){
   if(acts.length){
     const html=acts.map(a=>`<li data-id="${esc(a.id)}"><button class="pick"><span><b>${esc(a.name)}</b><small></small></span><span class="bar"><i></i></span></button><button class="play"></button></li>`).join('');
     if(html!==listHtml)$('list').innerHTML=listHtml=html;
+    $('list').hidden=acts.length<2; /* 1つだけなら上の表示と同じ内容になる */
     tick();drawAlert();notify();
   }
   if(tab==='log')drawLog();
@@ -192,7 +195,7 @@ function tick(){
     const x=acts.find(x=>x.id===li.dataset.id),r=st.timer.on&&st.timer.a===x.id,l=x.goal-sumOf(x.id);
     li.className=(x.id===sel?'sel ':'')+(r?'live':'');
     li.querySelector('.pick').setAttribute('aria-pressed',x.id===sel);
-    const sm=li.querySelector('small');sm.textContent=l>0?(r?clock(l):'残り '+dur(l)):'達成 '+(r?clock(x.goal-l):dur(x.goal-l));const em=document.createElement('em');em.textContent=Math.floor((x.goal-l)/x.goal*100)+'%';sm.append(em);
+    const sm=li.querySelector('small');sm.textContent=l>0?(r?clock(l):'残り '+dur(l)):'達成 '+(r?clock(x.goal-l):dur(x.goal-l));const em=document.createElement('em');em.textContent=per(x.goal-l,x.goal);sm.append(em);
     li.querySelector('.bar i').style.width=pct(x);
     const b=li.querySelector('.play'),s=r?'stop':'play';
     if(b.dataset.s!==s){b.dataset.s=s;b.innerHTML=ICON[s];b.setAttribute('aria-label',x.name+(r?'を停止':'を開始'))}

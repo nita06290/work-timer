@@ -1,7 +1,7 @@
 /* 本体は端末のキャッシュからすぐ返す。ファイルを変えたら必ず C の番号を上げる（上げないと更新が届かない）。
    新しい版は裏で取り込み、次に開いたときから使う。ログインと記録の通信には触れない */
-importScripts('config.js?14','card.js?14');
-const C='work-timer-v14',F='work-timer-fonts';
+importScripts('config.js?15','card.js?15');
+const C='work-timer-v15',F='work-timer-fonts';
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(['./','index.html','app.js','config.js','cloud.js','card.js','manifest.webmanifest','icons/icon-192.png','icons/icon-180.png','icons/start.png','icons/stop.png','icons/badge.png'].map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('work-timer-')&&n!==C&&n!==F).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{
@@ -16,6 +16,12 @@ self.addEventListener('notificationclick',e=>{
   const go=e.notification.data?.do;if(go&&e.action!=='open'){e.waitUntil(press(go,e.notification));return}
   if(go){e.waitUntil(clients.matchAll({type:'window'}).then(w=>w[0]?w[0].focus():clients.openWindow('./')));return}
   e.notification.close();e.waitUntil(clients.matchAll({type:'window'}).then(w=>w[0]?w[0].focus():clients.openWindow('./')))});
+self.addEventListener('periodicsync',e=>{if(e.tag==='wt-card')e.waitUntil(refresh())});
+/* 出ている通知だけを今の数字に描き直す。消した通知は出し直さない */
+async function refresh(){
+  if(!(await registration.getNotifications({tag:'wt-card'})).length)return;
+  const {snap}=await wt.read();if(snap)await wt.show(registration,snap);
+}
 self.addEventListener('sync',e=>{if(e.tag==='wt')e.waitUntil(send())});
 
 /* 通知のボタン。まず端末に記録して表示を変え、そのあと送る。送れなくても、次に電波が戻ったときかアプリを開いたときに送る */
