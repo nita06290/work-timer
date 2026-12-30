@@ -21,7 +21,7 @@ const cloud=(()=>{
   }
   const say=m=>{const e=document.querySelector('#login .err');e.textContent=m;e.hidden=!m};
   window.cloudWhy=()=>say(Native.why());
-  const oops=m=>{if(!document.getElementById('login').hidden)say(Native.why()+' → 失敗：画面 '+m)};
+  const oops=m=>{if(!document.getElementById('login').hidden)say('画面の表示に失敗しました（'+m+'）')};
   addEventListener('error',e=>oops(e.message));addEventListener('unhandledrejection',e=>oops(e.reason?.message??e.reason));
   const user=()=>JSON.parse(Native.user()||'null');
   const c={
@@ -34,7 +34,7 @@ const cloud=(()=>{
       const run=async()=>{
         if(!on||document.hidden)return;if(busy){more=true;return}busy=true;
         /* 読んでいる間に自分が書いたら、古い内容かもしれないので読み直す */
-        try{let d,w;do{w=writes;d=await list(u)}while(w!==writes);if(on)next(d)}catch(e){if(on&&/permission|unauth/.test(e.code)){say(Native.why()+' → 失敗：記録の読み込み '+e.message);bad(e)}}
+        try{let d,w;do{w=writes;d=await list(u)}while(w!==writes);if(on)next(d)}catch(e){if(on&&/permission|unauth/.test(e.code)){say('記録を読み込めませんでした（'+e.message+'）');bad(e)}}
         busy=false;if(more){more=false;run()}
       };
       again=run;const t=setInterval(run,20000);document.addEventListener('visibilitychange',run);
@@ -61,7 +61,7 @@ const cloud=(()=>{
     },
     /* アプリ側から呼ばれる */
     got(i,tok,err){const w=wait[i];delete wait[i];if(w)tok?w[0](tok):w[1](fail(err||'offline',err==='unauth'?'ログインの期限切れ':''))},
-    signed(){change();setTimeout(()=>{const e=document.querySelector('#login .err');if(!document.getElementById('login').hidden&&!/失敗/.test(e.textContent))say(Native.why()+' → 失敗：画面が切り替わらない')},8000)},
+    signed(){change()},
   };
   return c;
 })();

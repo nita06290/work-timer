@@ -7,7 +7,7 @@ public class Fake extends BroadcastReceiver {
     final MainActivity m=MainActivity.me;if("look".equals(i.getStringExtra("do"))){m.js(LOOK);return;}
     new Thread(new Runnable(){public void run(){try{
       Net.keep(c.getApplicationContext(),new JSONObject().put("refresh_token","R").put("user_id","fakeuser").put("id_token","a.e30.c").put("expires_in",3600));
-      m.step("Firebase：OK");m.js("try{cloud.signed();console.log('DBG signed')}catch(e){console.log('DBG throw '+e.stack)}");m.js(LOOK);
+      m.js("try{cloud.signed();console.log('DBG signed')}catch(e){console.log('DBG throw '+e.stack)}");m.js(LOOK);
     }catch(Exception e){android.util.Log.e("DBG","fake",e);}}}).start();
   }
 }
