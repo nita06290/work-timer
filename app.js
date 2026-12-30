@@ -262,6 +262,42 @@ function logRows(rows,a0,a1,g){
   const k='<'+g,o=opened.has(k);
   return main.map(row).join('')+`<li class="tiny"><button data-g="${esc(k)}" aria-expanded="${o}"><span>1分未満の記録 ${short.length}件</span><b>${dur(short.reduce((s,x)=>s+len(x),0))}</b>${ICON.down}</button></li>`+(o?short.map(row).join(''):'');
 }
+/* 記録の下半分。日・週・月・年を切り替えて、どの作業にどれだけ使ったかを出す。目標への達成度はタイマー画面だけに置く */
+let mode=store.get('span','d');if(!'dwmy'.includes(mode))mode='d';
+function range(m=mode,k=day){
+  const [y,mo,d]=k.split('-').map(Number),D=(...a)=>new Date(...a).getTime();
+  if(m==='w'){const w=d-new Date(y,mo-1,d).getDay();return[D(y,mo-1,w),D(y,mo-1,w+7)]}
+  return m==='m'?[D(y,mo-1,1),D(y,mo,1)]:m==='y'?[D(y,0,1),D(y+1,0,1)]:[D(y,mo-1,d),D(y,mo-1,d+1)];
+}
+function move(n){
+  const [y,m,d]=day.split('-').map(Number),now=Date.now();
+  let t=(mode==='d'?new Date(y,m-1,d+n):mode==='w'?new Date(y,m-1,d+7*n):mode==='m'?new Date(y,m-1+n,1):new Date(y+n,0,1)).getTime();
+  const [a,b]=range(mode,key(t));if(a>now)return;if(now<b&&(mode!=='d'))t=now;day=key(t);drawLog();
+}
+function spanName(a0,a1,now){
+  const A=new Date(a0),E=new Date(a1-1),md=x=>(x.getMonth()+1)+'/'+x.getDate(),yy=A.getFullYear()!==new Date(now).getFullYear()?A.getFullYear()+'年':'';
+  if(a0<=now&&now<a1)return{d:'今日',w:'今週',m:'今月',y:'今年'}[mode];
+  return mode==='d'?jp(day):mode==='w'?yy+md(A)+' – '+md(E):mode==='m'?yy+(A.getMonth()+1)+'月':A.getFullYear()+'年';
+}
+function drawSpan(merged,now){
+  const [a0,a1]=range(),k0=key(a0),k1=key(a1),days=Object.keys(merged).filter(k=>k>=k0&&k<k1).sort().reverse(),r=live(),d={};
+  for(const k of days)for(const a in merged[k])d[a]=(d[a]||0)+merged[k][a];
+  const ids=acts.filter(a=>d[a.id]&&(!filter||a.id===filter)).sort((a,b)=>d[b.id]-d[a.id]),sum=ids.reduce((s,a)=>s+d[a.id],0);
+  for(const b of $('spans').children)b.setAttribute('aria-pressed',b.dataset.m===mode);
+  text('date',spanName(a0,a1,now));text('sum',dur(sum));$('addlog').hidden=!acts.length||mode!=='d';
+  $('next').disabled=a1>now;$('prev').disabled=a0<=Math.min(now,...sessions.map(x=>x.s));
+  const color=a=>'c'+acts.findIndex(x=>x.id===a.id)%6,one=filter||acts.length<2;
+  $('mix').hidden=one||ids.length<2;$('mix').innerHTML=ids.map(a=>`<i class="${color(a)}" style="flex-grow:${d[a.id]}"></i>`).join('');
+  const rows=mode!=='d'?[]:[...sessions,...(r?[r]:[])].filter(x=>x.s<a1&&x.e>a0).sort((a,b)=>b.s-a.s);
+  /* 日なら1回ごとの記録、週と月なら日ごと、年なら月ごと */
+  const inner=(a,g)=>{
+    if(mode==='d')return logRows(rows.filter(x=>x.a===a),a0,a1,g);
+    if(mode==='y'){const m={};for(const k of days)if(merged[k][a])m[k.slice(0,7)]=(m[k.slice(0,7)]||0)+merged[k][a];return Object.keys(m).map(k=>`<li><button data-to="m" data-k="${k}-01"><span>${+k.slice(5)}月</span><b>${dur(m[k])}</b></button></li>`).join('')}
+    return days.filter(k=>merged[k][a]).map(k=>`<li><button data-to="d" data-k="${k}"><span>${k===key(now)?'今日':jp(k)}</span><b>${dur(merged[k][a])}</b></button></li>`).join('');
+  };
+  $('log').innerHTML=!ids.length?'<li class="none">記録はありません</li>':one?inner(ids[0].id,'one'):ids.map(a=>{const o=opened.has(a.id),on=r?.a===a.id&&now<a1&&now>=a0,p=d[a.id]/sum*100;
+    return`<li class="grp"><button data-g="${esc(a.id)}" aria-expanded="${o}"><i class="${color(a)}"></i><b>${esc(a.name)}</b><small>${on?'計測中':p<1?'1%未満':Math.round(p)+'%'}</small><span>${dur(d[a.id])}</span>${ICON.down}</button>${o?`<ul>${inner(a.id,a.id)}</ul>`:''}</li>`}).join('');
+}
 function drawLog(){
   const now=Date.now(),today=midnight(now);
   $('chips').innerHTML=[{id:'',name:'すべて'},...acts].map(a=>`<button data-id="${esc(a.id)}" aria-pressed="${a.id===filter}">${esc(a.name)}</button>`).join('');
@@ -278,19 +314,7 @@ function drawLog(){
   $('cells').innerHTML=cells;$('months').innerHTML=months;
   if(focus)$('cells').querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
   if(heatKey!==start+''){heatKey=start+'';$('scr').scrollLeft=1e6}
-  const N=new Date(now),from=(t0)=>{let s=0;for(const k in merged)if(k>=key(t0)&&k<=key(now))s+=filter?merged[k][filter]||0:Object.values(merged[k]).reduce((a,b)=>a+b,0);return dur(s)};
-  text('r-w',from(midnight(now,-N.getDay())));text('r-m',from(new Date(N.getFullYear(),N.getMonth(),1)));text('r-y',from(new Date(N.getFullYear(),0,1)));
-  $('sums').innerHTML=acts.filter(a=>!filter||a.id===filter).map(a=>{const s=sumOf(a.id),w=Math.min(100,a.goal/Math.max(s,a.goal)*100),o=s>a.goal;
-    return`<div><span>${esc(a.name)}<b>${dur(s)} <em>/ ${dur(a.goal)}</em></b></span><span class="bar" style="display:flex"><i style="width:${o?w:s/a.goal*100}%"></i>${o?`<i class="over" style="width:${100-w}%"></i>`:''}</span></div>`}).join('');
-  const d=dayOf(day),ids=acts.filter(a=>d[a.id]&&(!filter||a.id===filter)),sum=ids.reduce((s,a)=>s+d[a.id],0);
-  text('date',day===key(now)?'今日':jp(day));text('sum',dur(sum));$('addlog').hidden=!acts.length;
-  const [y,m,dd]=day.split('-').map(Number),a0=new Date(y,m-1,dd).getTime(),a1=midnight(a0,1);
-  const rows=[...sessions,...(r?[r]:[])].filter(x=>x.s<a1&&x.e>a0&&(!filter||x.a===filter)).sort((a,b)=>b.s-a.s);
-  /* 1つの作業だけを見ているときは記録を並べ、「すべて」のときは作業ごとにまとめて、押すと開く */
-  const own=a=>rows.filter(x=>x.a===a);
-  if(filter||acts.length<2)$('log').innerHTML=logRows(rows,a0,a1,'one');
-  else $('log').innerHTML=ids.sort((a,b)=>d[b.id]-d[a.id]).map(a=>{const o=opened.has(a.id),l=own(a.id),on=l.some(x=>x.live);
-    return`<li class="grp"><button data-g="${esc(a.id)}" aria-expanded="${o}"><b>${esc(a.name)}</b><small>${on?'計測中':l.length+'回'}</small><span>${dur(d[a.id])}</span>${ICON.down}</button><span class="bar"><i style="width:${d[a.id]/sum*100}%"></i></span>${o?`<ul>${logRows(l,a0,a1,a.id)}</ul>`:''}</li>`}).join('');
+  drawSpan(merged,now);
 }
 
 /* 入力 */
@@ -330,10 +354,13 @@ $('go').onclick=()=>toggle(sel);
 $('list').onclick=e=>{const id=e.target.closest('li')?.dataset.id;if(!id)return;if(e.target.closest('.play'))toggle(id);else if(e.target.closest('.pick')){sel=id;store.set('sel',id);tick();saveCard()}};
 $('chips').onclick=e=>{const b=e.target.closest('button');if(b){filter=b.dataset.id;drawLog();
   /* 下の一覧を見ながら切り替えたときは、その日の先頭に合わせる */
-  const y=$('date').parentElement.getBoundingClientRect().top+scrollY-$('chips').offsetHeight-(innerWidth>=820?60:0);if(scrollY>y)scrollTo(0,y)}};
-$('cells').onclick=e=>{const k=e.target.dataset.k;if(k){day=k;drawLog()}};
+  const y=$('spans').getBoundingClientRect().top+scrollY-$('chips').offsetHeight-(innerWidth>=820?60:0);if(scrollY>y)scrollTo(0,y)}};
+$('cells').onclick=e=>{const k=e.target.dataset.k;if(k){day=k;mode='d';store.set('span',mode);drawLog()}};
 $('cells').onkeydown=e=>{const n={ArrowLeft:-7,ArrowRight:7,ArrowUp:-1,ArrowDown:1}[e.key];if(!n)return;e.preventDefault();const c=[...$('cells').children],t=c[c.indexOf(document.activeElement)+n];if(t){day=t.dataset.k;drawLog();$('cells').querySelector('[aria-pressed=true]').scrollIntoView({block:'nearest',inline:'nearest'})}};
-$('log').onclick=e=>{const g=e.target.closest('button')?.dataset.g;if(g){opened.has(g)?opened.delete(g):opened.add(g);drawLog();[...$('log').querySelectorAll('[data-g]')].find(b=>b.dataset.g===g)?.focus({preventScroll:true});return}
+$('spans').onclick=e=>{const m=e.target.dataset.m;if(m){mode=m;store.set('span',m);drawLog()}};
+$('prev').onclick=()=>move(-1);$('next').onclick=()=>move(1);
+$('log').onclick=e=>{const to=e.target.closest('[data-to]');if(to){day=to.dataset.k;mode=to.dataset.to;store.set('span',mode);drawLog();return}
+  const g=e.target.closest('button')?.dataset.g;if(g){opened.has(g)?opened.delete(g):opened.add(g);drawLog();[...$('log').querySelectorAll('[data-g]')].find(b=>b.dataset.g===g)?.focus({preventScroll:true});return}
   const id=e.target.closest('button')?.dataset.id,x=sessions.find(x=>x.id===id);if(x)openSes(x)};
 function show(t){if(t==='log'){heatKey='';day=key(Date.now())}tab=t;for(const n of ['timer','log'])$('t-'+n).setAttribute('aria-selected',n===t);draw();scrollTo(0,0)}
 $('t-timer').onclick=()=>show('timer');$('t-log').onclick=()=>show('log');
