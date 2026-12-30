@@ -81,7 +81,7 @@ async function sync(){
 function onData(g,d){
   if(g!==gen)return;
   seen++;base=unpack(d);fresh=true;if(!ops.length||state==='login')state='ok';
-  keep();derive();draw();sync();
+  keep();derive();draw();sync();runQuick();
 }
 /* ログイン状態が決まったとき、変わったときに呼ばれる */
 function onUser(u){
@@ -105,9 +105,21 @@ function toOps(x){
 /* 操作 */
 function stopOps(now){const t=st.timer;if(!t.on)return[];const o=[];if(now-t.s>=1000)o.push({k:'ses',m:key(t.s).slice(0,7),id:t.id,v:{a:t.a,s:t.s,e:now}});o.push({k:'stop',id:t.id,e:now});return o}
 function toggle(a){
-  const now=Date.now(),same=st.timer.on&&st.timer.a===a;
+  quick=null;const now=Date.now(),same=st.timer.on&&st.timer.a===a;
   sel=a;store.set('sel',sel);
   act(...stopOps(now),...(same?[]:[{k:'start',id:uid(),a,s:now+1}]));
+}
+
+/* ホーム画面のショートカット（?do=start / ?do=stop）。何度押しても結果は同じ。
+   手元の記録で決められないとき（ほかの端末で開始・停止したかもしれないとき）は、同期を待ってから行う */
+let quick=new URLSearchParams(location.search).get('do');
+if(quick)history.replaceState(null,'',location.pathname);
+function runQuick(){
+  if(!quick||!sel||cloud.on&&!cfg)return;
+  const on=!!st.timer.on,go=quick==='start'?!on:quick==='stop'&&on;
+  if(!go&&!fresh&&cfg)return;
+  const q=quick;quick=null;if(!go)return;
+  if(q==='start')toggle(sel);else act(...stopOps(Date.now()));
 }
 
 /* 表示 */
@@ -302,7 +314,9 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden){draw();sy
 addEventListener('online',()=>{retry=0;cloud.start(onUser);sync()});
 addEventListener('storage',e=>{if(/^wt-(base|ops|cfg)$/.test(e.key)&&!busy){base=store.get('base',base);ops=store.get('ops',ops);cfg=store.get('cfg',null);derive();draw()}});
 
-derive();draw();cloud.start(onUser);
+derive();draw();runQuick();
+/* 画面を出してから、ログインと同期の部品を読み込む */
+requestAnimationFrame(()=>setTimeout(()=>cloud.start(onUser)));setTimeout(()=>cloud.start(onUser),1000);
 try{localStorage.removeItem('wt-shas')}catch{}
 navigator.storage?.persist?.();
 if('serviceWorker' in navigator&&location.protocol==='https:'||location.hostname==='127.0.0.1')navigator.serviceWorker.register('sw.js');
