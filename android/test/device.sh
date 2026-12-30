@@ -21,18 +21,20 @@ card 105 0 0 goal;shade;shot g1;adb shell cmd statusbar collapse
 card 10 0 0 late;shade;shot g2;adb shell cmd statusbar collapse
 card 10 1 1 hours;shade;shot g3;adb shell cmd statusbar collapse
 adb shell settings put system font_scale 1.3;sleep 3;card 45 1 0 x;shade;shot g4;adb shell cmd statusbar collapse;adb shell settings put system font_scale 1.0;sleep 3
-# 通知のボタンを実際に押す
-card 10 0 0 x;shade;$F dump --es tag before
-adb shell input tap $(where 'text=.[^>]*開始');sleep 3;$F dump --es tag after-start;shot p1
-adb shell input tap $(where 'text=.[^>]*停止');sleep 3;$F dump --es tag after-stop;shot p2
-# 閉じた形
-adb shell input tap $(where 'content-desc=.Collapse');sleep 2;shot c1
-adb shell input tap $(where 'text=.[^>]*開始');sleep 3;$F dump --es tag small-start;shot c2
-adb shell cmd statusbar collapse;card 10 1 0 hours;shade;shot c3;adb shell cmd statusbar collapse
-# 消した通知は時刻の更新では戻らない。操作すると戻る
-card 10 0 0 x;adb shell am broadcast -n $P/.Press -a gone;sleep 1;adb shell su 0 true
-adb root;sleep 4;adb shell am broadcast -n $P/.Press -a gone;adb shell service call notification 1 >/dev/null 2>&1;sleep 1
-$F warn;sleep 2;shade;shot w1;adb shell cmd statusbar collapse
-card 10 0 1 x;adb shell input keyevent SLEEP;sleep 2;adb shell input keyevent WAKEUP;sleep 3;shot k1;adb shell wm dismiss-keyguard;sleep 2
-adb shell am broadcast -a android.intent.action.BOOT_COMPLETED -p $P;sleep 2;$F dump --es tag boot
+# 通知のボタンを実際に押す。秒が動いている間は位置を調べられないので、同じ場所にある開始ボタンの位置を使う
+card 10 0 0 x;shade;B=$(where 'text=.[^>]*開始');C=$(where 'content-desc=.Collapse');$F dump --es tag "1before"
+adb shell input tap $B;sleep 3;$F dump --es tag 2start;shot p1
+adb shell input tap $B;sleep 3;$F dump --es tag 3stop;shot p2
+adb shell input tap $C;sleep 2;S=$(where 'text=.[^>]*開始');shot c1
+adb shell input tap $S;sleep 3;$F dump --es tag 4small-start;shot c2
+adb shell input tap $S;sleep 3;$F dump --es tag 5small-stop
+adb shell cmd statusbar collapse
+# 暗証番号つきのロック画面で、解除せずに押す
+adb shell locksettings set-pin 1111;card 10 0 0 x;adb shell input keyevent SLEEP;sleep 3;adb shell input keyevent WAKEUP;sleep 3;shot k1
+K=$(where 'text=.[^>]*開始');echo "lock pos $K" >> $O/pos.txt;adb shell input tap $K;sleep 3;$F dump --es tag 6lock-start;shot k2
+adb shell input tap $K;sleep 3;$F dump --es tag 7lock-stop;shot k3;adb shell dumpsys window | grep -E "mDreamingLockscreen|isKeyguardShowing|mShowingLockscreen" >> $O/pos.txt
+adb shell locksettings clear --old 1111
+# 通知を横に払って消す → 時刻の更新では戻らない → 起動で戻る
+adb shell input keyevent HOME;card 10 0 0 x;shade;adb shell input swipe 200 $(echo $B | cut -d' ' -f2) 1060 $(echo $B | cut -d' ' -f2) 150;sleep 2;$F dump --es tag 8swiped;$F tick;sleep 2;$F dump --es tag 9tick
+adb root;sleep 4;adb shell am broadcast -a android.intent.action.BOOT_COMPLETED -p $P;sleep 2;$F dump --es tag 10boot
 adb logcat -d | grep -E "chromium|DBG|CHK|FATAL|AndroidRuntime|worktimer|cr_|System.err" | tail -400 > $O/device.txt

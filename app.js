@@ -300,6 +300,7 @@ function create(v){const id=uid();sel=id;store.set('sel',id);act({k:'act',id,v:{
 $('f-first').onsubmit=e=>{e.preventDefault();const v=readAct('f-first','first-name','first-goal');if(v){create(v);scrollTo(0,0)}};
 $('f-act').onsubmit=e=>{e.preventDefault();const v=readAct('f-act','act-name','act-goal');if(!v)return;
   const dv=$('act-due').value;v.due=dv&&!(dv===yearEnd()&&!editing?.due)?dv:'';v.warn=+$('act-warn').value;
+  if(v.warn&&APP)APP.askNotify();
   if(v.warn&&window.Notification?.permission==='default')Notification.requestPermission().catch(()=>{});$('d-act').close();editing?act({k:'act',id:editing.id,v}):create(v)};
 $('act-del').onclick=e=>{if(!armed){armed=true;e.target.textContent='累計と記録も消えます。もう一度押すと削除';return}
   $('d-act').close();act(...(st.timer.a===editing.id?stopOps(Date.now()):[]),{k:'act',id:editing.id,v:{del:true}})};

@@ -2,7 +2,7 @@ plugins{id 'com.android.application' version '8.7.3'}
 android{
   namespace 'io.github.nita06290.worktimer'
   compileSdk 35
-  defaultConfig{applicationId 'io.github.nita06290.worktimer';minSdk 26;targetSdk 34;versionCode 7;versionName '1.6'}
+  defaultConfig{applicationId 'io.github.nita06290.worktimer';minSdk 26;targetSdk 34;versionCode 8;versionName '1.7'}
   compileOptions{sourceCompatibility JavaVersion.VERSION_17;targetCompatibility JavaVersion.VERSION_17}
   buildTypes{release{minifyEnabled false}}
   lint{checkReleaseBuilds false}
