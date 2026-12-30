@@ -15,14 +15,14 @@ final class Panel {
   static RemoteViews view(Context c,JSONObject s,Core.Plan p,boolean big){
     long need=p.need(),rem=p.rem(),left=p.left(),t=p.today();boolean late=need==0&&left>0,ok=rem<=0&&!late;
     RemoteViews v=new RemoteViews(c.getPackageName(),big?R.layout.big:R.layout.small);String name=s.optString("name");
-    String cap=left<=0?"目標を達成・累計":late?"残り":ok?"今日の分は達成・今日":"今日の分 あと";
+    String cap=left<=0?"目標を達成・累計":late?"残り":ok?"今日の分は達成":"今日の分 あと";
     v.setTextViewText(R.id.cap,name+"  "+cap);
     clock(v,R.id.t_run,R.id.t_off,left<=0?p.sum():late?left:ok?t:rem,p.on,left>0&&!ok);
     v.setViewVisibility(R.id.start,p.on?View.GONE:View.VISIBLE);v.setViewVisibility(R.id.stop,p.on?View.VISIBLE:View.GONE);
     v.setOnClickPendingIntent(R.id.start,cast(c,"start"));v.setOnClickPendingIntent(R.id.stop,cast(c,"stop"));
     if(big){
       Calendar k=Calendar.getInstance();k.setTimeInMillis(p.start);
-      v.setTextViewText(R.id.note,p.on?String.format(Locale.US,"%d:%02d 開始",k.get(Calendar.HOUR_OF_DAY),k.get(Calendar.MINUTE)):"今日 "+Core.dur(t)+(need>0?" / "+Core.up(need):""));
+      v.setTextViewText(R.id.note,p.on?String.format(Locale.US,"%d:%02d 開始",k.get(Calendar.HOUR_OF_DAY),k.get(Calendar.MINUTE)):(ok&&need>0?"":"今日 ")+Core.dur(t)+(need>0?" / "+Core.up(need):""));
       v.setProgressBar(R.id.bar,1000,(int)(need>0?Math.min(1000,t*1000/need):Math.min(1000,p.sum()*1000/Math.max(1,p.goal))),false);
       clock(v,R.id.all_run,R.id.all_off,Math.max(0,left),p.on&&left>0,true);
     }
