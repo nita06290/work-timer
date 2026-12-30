@@ -39,7 +39,8 @@ self.wt=(()=>{
     v.l=on?hm(t.s)+' 開始':'今日 '+dur(done)+(need?' / '+up(need):'');
     v.r=(on?hm(now)+'時点 ':'')+'残り'+(left>0?dur(left):'なし');
     return{title:p.name+(on?'を計測中':'は停止中'),v,
-      options:{tag:'wt-card',silent:true,badge:'icons/badge.png',timestamp:on?t.s:now,data:{do:on?'stop':'start'},actions:[{action:'open',title:'アプリを開く'}]}};
+      options:{tag:'wt-card',silent:true,badge:'icons/badge.png',timestamp:on?t.s:now,data:{do:on?'stop':'start'},/* 本体を押すとAndroidが通知欄を閉じる。閉じずに押せるのはこのボタンだけ */
+      actions:[on?{action:'stop',title:'■ 停止（閉じない）'}:{action:'start',title:'▶ 開始（閉じない）'},{action:'open',title:'アプリを開く'}]}};
   }
   const FONT='"Noto Sans JP","Noto Sans CJK JP",sans-serif';
   async function url(c){
