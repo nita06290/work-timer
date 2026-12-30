@@ -27,7 +27,8 @@ const has=(x,id,s)=>id in (x?.[key(s).slice(0,7)]?.s??{});
 function apply(o){
   const t=st.timer;
   if(o.k==='act')st.acts[o.id]={...st.acts[o.id],...o.v};
-  if(o.k==='ses')((st.months[o.m]??={}).s??={})[o.id]=o.v;
+  /* n = 計測を止めてできた記録。ほかの端末で先に止めてあれば、その記録を残す */
+  if(o.k==='ses'&&!(o.n&&o.id in (st.months[o.m]?.s??{})))((st.months[o.m]??={}).s??={})[o.id]=o.v;
   if(o.k==='start'&&!(t.at>o.s)){
     if(t.on&&t.id!==o.id&&!has(st.months,t.id,t.s)&&o.s-t.s>=1000)put(null,t.id,{a:t.a,s:t.s,e:o.s});
     st.timer={on:true,id:o.id,a:o.a,s:o.s,at:o.s};
@@ -56,7 +57,7 @@ const dayOf=(k,a)=>{const r=live(),d={...byDay[k]};if(r){const t={};count(r,{},t
 
 /* 保存 */
 const keep=()=>{store.set('base',base);store.set('ops',ops)};
-function act(...o){ops.push(...o);derive();if(!cfg){base=st;ops=[]}keep();draw();sync()}
+function act(...o){ops.push(...o);derive();if(!cfg){base=st;ops=[]}keep();draw();sync();saveCard()}
 
 /* サーバーには acts, timer, 2027-01 のように分けて置く。書き込みは、最新の内容を読んでから操作を重ねる */
 const month=t=>key(t).slice(0,7);
@@ -75,13 +76,13 @@ async function sync(){
     });
     if(g===gen){if(v===seen)base=unpack({...pack(base),...now});ops.splice(0,n);state='ok';retry=0}
   }catch(e){if(g===gen){state=/permission|unauth/.test(e?.code)?'login':'wait';timer=setTimeout(sync,Math.min(300e3,4000*2**retry++))}}
-  busy=false;if(g===gen){keep();derive();draw()}
+  busy=false;if(g===gen){keep();derive();draw();saveCard()}
   if(ops.length&&state==='ok')sync();
 }
 function onData(g,d){
   if(g!==gen)return;
   seen++;base=unpack(d);fresh=true;if(!ops.length||state==='login')state='ok';
-  keep();derive();draw();sync();runQuick();
+  keep();derive();draw();sync();runQuick();saveCard();
 }
 /* ログイン状態が決まったとき、変わったときに呼ばれる */
 function onUser(u){
@@ -103,10 +104,10 @@ function toOps(x){
   return o;
 }
 /* 操作 */
-function stopOps(now){const t=st.timer;if(!t.on)return[];const o=[];if(now-t.s>=1000)o.push({k:'ses',m:key(t.s).slice(0,7),id:t.id,v:{a:t.a,s:t.s,e:now}});o.push({k:'stop',id:t.id,e:now});return o}
+function stopOps(now){const t=st.timer;if(!t.on)return[];const o=[];if(now-t.s>=1000)o.push({k:'ses',n:1,m:key(t.s).slice(0,7),id:t.id,v:{a:t.a,s:t.s,e:now}});o.push({k:'stop',id:t.id,e:now});return o}
 function toggle(a){
   quick=null;const now=Date.now(),same=st.timer.on&&st.timer.a===a;
-  sel=a;store.set('sel',sel);
+  sel=a;store.set('sel',sel);askCard();
   act(...stopOps(now),...(same?[]:[{k:'start',id:uid(),a,s:now+1}]));
 }
 
@@ -121,6 +122,45 @@ function runQuick(){
   const q=quick;quick=null;if(!go)return;
   if(q==='start')toggle(sel);else act(...stopOps(Date.now()));
 }
+
+/* 通知の操作パネル（Androidのみ）。通知のボタンは sw.js が受けて inbox に入れ、ここで取り込む */
+const CARD=/Android/.test(navigator.userAgent)&&'serviceWorker' in navigator&&!!window.Notification;
+let cardBusy=null,cardAgain=false,cardForce=false,cardLast='';
+const cardOn=()=>store.get('card',true)&&Notification.permission==='granted';
+function askCard(){if(CARD&&store.get('card',true)&&Notification.permission==='default')Notification.requestPermission().then(()=>{drawCardSw();saveCard(true)}).catch(()=>{})}
+function snap(){
+  const a=cfg&&acts.find(x=>x.id===(st.timer.on?st.timer.a:sel));if(!a)return null;
+  const k=key(Date.now()),[y,m,d]=(a.due||yearEnd()).split('-').map(Number),t=st.timer;
+  return{uid:cfg.uid,a:a.id,name:a.name,goal:a.goal,total:total[a.id]||0,k,done:byDay[k]?.[a.id]||0,end:new Date(y,m-1,d+1).getTime(),timer:t.on?{on:true,id:t.id,a:t.a,s:t.s}:{on:false},pending:ops.length>0};
+}
+function take(list){
+  list=list.filter(x=>x.uid===cfg?.uid);if(!list.length)return;
+  const sent=list.filter(x=>x.sent);if(sent.length){st=structuredClone(base);sent.forEach(x=>apply(x.op));base=st}
+  ops.push(...list.filter(x=>!x.sent).map(x=>x.op));keep();derive();draw();sync();
+}
+/* 通知での操作を取り込んでから、いまの状態を書き出す */
+async function cardStep(){
+  for(;;){
+    const {inbox}=await wt.read();
+    if(inbox.length){take(inbox);await wt.update(d=>{d.inbox=d.inbox.slice(inbox.length)});continue}
+    const p=snap();if(!await wt.update(d=>{if(d.inbox.length)return false;d.snap=p;return true}))continue;
+    const force=cardForce;cardForce=false;
+    if(!p||!cardOn()){cardLast='';for(const n of await (await navigator.serviceWorker.ready).getNotifications({tag:'wt-card'}))n.close();return}
+    const sig=[p.timer.id,p.a,p.name].join();if(!force&&sig===cardLast)return;
+    cardLast=sig;return wt.show(await navigator.serviceWorker.ready,p);
+  }
+}
+function saveCard(force){
+  if(!CARD)return Promise.resolve();
+  if(force)cardForce=true;if(cardBusy){cardAgain=true;return cardBusy}
+  return cardBusy=(async()=>{do{cardAgain=false;try{await cardStep()}catch(e){console.warn(e)}}while(cardAgain);cardBusy=null})();
+}
+function drawCardSw(){const b=$('cardsw');b.hidden=!CARD;if(CARD)b.textContent='通知での開始・停止：'+(cardOn()?'オン':'オフ')}
+$('cardsw').onclick=async()=>{
+  if(cardOn())store.set('card',false);
+  else{store.set('card',true);if(await Notification.requestPermission()!=='granted'){text('note','スマホの設定で、このアプリの通知を許可してください。');$('note').hidden=false;scrollTo(0,0)}}
+  drawCardSw();saveCard(true);
+};
 
 /* 表示 */
 const text=(id,v)=>{const e=$(id);if(e.textContent!==v)e.textContent=v};
@@ -265,7 +305,7 @@ for(const b of document.querySelectorAll('[data-close]'))b.onclick=()=>b.closest
 $('alert').onclick=()=>{const id=$('alert').dataset.id;if(id){toggle(id);scrollTo(0,0)}};
 $('add').onclick=()=>openAct(null);$('edit').onclick=()=>openAct(acts.find(a=>a.id===sel));$('addlog').onclick=()=>openSes(null);
 $('go').onclick=()=>toggle(sel);
-$('list').onclick=e=>{const id=e.target.closest('li')?.dataset.id;if(!id)return;if(e.target.closest('.play'))toggle(id);else if(e.target.closest('.pick')){sel=id;store.set('sel',id);tick()}};
+$('list').onclick=e=>{const id=e.target.closest('li')?.dataset.id;if(!id)return;if(e.target.closest('.play'))toggle(id);else if(e.target.closest('.pick')){sel=id;store.set('sel',id);tick();saveCard()}};
 $('chips').onclick=e=>{const b=e.target.closest('button');if(b){filter=b.dataset.id;drawLog()}};
 $('cells').onclick=e=>{const k=e.target.dataset.k;if(k){day=k;drawLog()}};
 $('cells').onkeydown=e=>{const n={ArrowLeft:-7,ArrowRight:7,ArrowUp:-1,ArrowDown:1}[e.key];if(!n)return;e.preventDefault();const c=[...$('cells').children],t=c[c.indexOf(document.activeElement)+n];if(t){day=t.dataset.k;drawLog();$('cells').querySelector('[aria-pressed=true]').scrollIntoView({block:'nearest',inline:'nearest'})}};
@@ -297,7 +337,7 @@ for(const b of document.querySelectorAll('[data-login]'))b.onclick=async()=>{
 };
 $('logout').onclick=async()=>{
   if(ops.length){text('note','まだ保存できていない記録があります。通信できる状態で、もう一度押してください。');$('note').hidden=false;scrollTo(0,0);sync();return}
-  gen++;cfg=null;store.set('cfg',null);base={acts:{},months:{},timer:{}};ops=[];state='';fresh=false;keep();derive();
+  gen++;cfg=null;store.set('cfg',null);base={acts:{},months:{},timer:{}};ops=[];state='';fresh=false;keep();derive();saveCard();
   show('timer');try{await cloud.logout()}catch{}
 };
 
@@ -310,11 +350,14 @@ setInterval(()=>{
   if(document.hidden)return;const m=Math.floor(Date.now()/60e3);if(tab==='timer'&&acts.length)tick();
   if(m!==minute){if(tab==='log')drawLog();checkLong();drawAlert()}minute=m},250);
 setInterval(notify,30e3);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){draw();sync();checkLong()}});
+document.addEventListener('visibilitychange',()=>{saveCard(true);if(!document.hidden){draw();sync();checkLong()}});
 addEventListener('online',()=>{retry=0;cloud.start(onUser);sync()});
 addEventListener('storage',e=>{if(/^wt-(base|ops|cfg)$/.test(e.key)&&!busy){base=store.get('base',base);ops=store.get('ops',ops);cfg=store.get('cfg',null);derive();draw()}});
 
-derive();draw();runQuick();
+derive();draw();drawCardSw();
+/* 通知での操作を取り込んでから、ショートカットの操作をする */
+if(CARD)navigator.serviceWorker.addEventListener('message',()=>saveCard());
+if(CARD)Promise.race([saveCard(true),new Promise(r=>setTimeout(r,1500))]).then(runQuick);else runQuick();
 /* 画面を出してから、ログインと同期の部品を読み込む */
 requestAnimationFrame(()=>setTimeout(()=>cloud.start(onUser)));setTimeout(()=>cloud.start(onUser),1000);
 try{localStorage.removeItem('wt-shas')}catch{}

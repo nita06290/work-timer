@@ -1,5 +1,5 @@
 /* Firebaseの接続先。公開してよい識別子で、記録はFirestoreのルールで本人だけに制限している */
-window.FIREBASE={
+self.FIREBASE={
   apiKey:'AIzaSyAnIR5H9JRBLvFP1dKNvqocyw9k9x8GPxI',
   authDomain:'work-timer-d987e.firebaseapp.com',
   projectId:'work-timer-d987e',
