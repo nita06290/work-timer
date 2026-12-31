@@ -9,7 +9,7 @@ const store=APP?{get(k,d){try{return JSON.parse(APP.get('wt-'+k))??d}catch{retur
 const key=t=>{const d=new Date(t);return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())};
 const midnight=(t,add=0)=>{const d=new Date(t);return new Date(d.getFullYear(),d.getMonth(),d.getDate()+add).getTime()};
 const clock=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return Math.floor(s/3600)+':'+p2(Math.floor(s/60)%60)+':'+p2(s%60)};
-const hm2=ms=>{const m=Math.ceil(ms/60e3),h=Math.floor(m/60);return h?h+'h'+(m%60?' '+m%60+'m':''):m+'m'};
+const hm2=ms=>dur(Math.ceil(ms/60e3)*60e3); /* 残りや必要な時間は、分に切り上げる */
 const dur=ms=>{if(ms>0&&ms<60e3)return Math.floor(ms/1000)+'秒';const m=Math.floor(ms/60e3),h=Math.floor(m/60);return h?h+'時間'+(m%60?m%60+'分':''):m+'分'};
 const hm=t=>{const d=new Date(t);return d.getHours()+':'+p2(d.getMinutes())};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -155,7 +155,7 @@ async function cardStep(){
   }
 }
 function saveCard(force){
-  if(APP){for(;;){const {inbox}=JSON.parse(APP.read());if(inbox.length)take(inbox);if(APP.save(JSON.stringify(store.get('card',true)?snap():null),inbox.length))break}return Promise.resolve()}
+  if(APP){for(;;){const {inbox}=JSON.parse(APP.read());if(inbox.length)take(inbox);const s=JSON.stringify(store.get('card',true)?snap():null);if(!force&&!inbox.length&&s===cardLast)break;if(APP.save(s,inbox.length)){cardLast=s;break}}return Promise.resolve()}
   if(!CARD)return Promise.resolve();
   if(force)cardForce=true;if(cardBusy){cardAgain=true;return cardBusy}
   return cardBusy=(async()=>{do{cardAgain=false;try{await cardStep()}catch(e){console.warn(e)}}while(cardAgain);cardBusy=null})();
@@ -173,7 +173,7 @@ $('cardsw').onclick=async()=>{
 /* 表示 */
 const text=(id,v)=>{const e=$(id);if(e.textContent!==v)e.textContent=v};
 const name=a=>acts.find(x=>x.id===a)?.name??'';
-let listHtml='';
+let listHtml='',beatAt=0,minute=0;
 function draw(){
   const load=cfg&&!fresh&&!acts.length,ask=cloud.on&&(!cfg||state==='login');
   const msg=load&&!ask?'記録を読み込んでいます':cfg&&state==='wait'&&ops.length?cloud.why||'オフラインです。接続が戻ると自動で保存します。':'';
@@ -181,33 +181,34 @@ function draw(){
   $('login').hidden=!ask;$('first').hidden=!!acts.length||load||ask;$('work').hidden=!acts.length||ask;
   $('p-timer').hidden=tab!=='timer';$('p-log').hidden=tab!=='log';
   if(acts.length){
-    const html=acts.map(a=>`<li data-id="${esc(a.id)}"><button class="pick"><span><b>${esc(a.name)}</b><small></small></span><span class="bar"><i></i></span></button><button class="play"></button></li>`).join('');
+    const html=acts.map(a=>`<li data-id="${esc(a.id)}"><button class="pick"><b>${esc(a.name)}</b><small></small></button><button class="play"></button></li>`).join('');
     if(html!==listHtml)$('list').innerHTML=listHtml=html;
     $('list').hidden=acts.length<2; /* 1つだけなら上の表示と同じ内容になる */
     tick();drawAlert();notify();
   }
   if(tab==='log')drawLog();
+  beat();
 }
-const per=(t,g)=>(Math.floor(t/g*1000)/10).toFixed(1)+'%';
+/* 大きく出すのは「今日の分」だけ。通知（Panel.java）と同じ数字にする。全体の進みは下に1行で添える */
 function tick(){
   const a=acts.find(x=>x.id===sel);if(!a)return;
-  const on=!!st.timer.on&&st.timer.a===a.id,t=sumOf(a.id),left=a.goal-t,pct=x=>Math.min(100,sumOf(x.id)/x.goal*100)+'%';
-  text('name',a.name);text('cap',left>0?'残り':dur(a.goal)+'達成');text('big',clock(left>0?left:t));
-  $('prog').style.width=pct(a);text('pct',per(t,a.goal));
-  text('s-day',dur(dayOf(key(Date.now()),a.id)));text('l-sum',left>0?'累計':'達成後');text('s-sum',left>0?dur(t):'+'+dur(-left));text('s-goal',dur(a.goal));
+  const on=!!st.timer.on&&st.timer.a===a.id,t=sumOf(a.id),left=a.goal-t,d=dayOf(key(Date.now()),a.id),p=plan(a),day=p?.daily,ok=day&&!p.rem;
+  const c=clock(left<=0?t:!day?left:ok?d:p.rem),k=c.length-3;
+  text('name',a.name);text('cap',left<=0?'目標を達成・累計':!day?'全体の残り':ok?'今日の分は達成':'今日の分 あと');text('b-hm',c.slice(0,k));text('b-s',c.slice(k));
+  wide($('prog'),day?d/day:t/a.goal);
+  text('today-t',day?'今日 '+dur(d)+' / '+hm2(day):(d?'今日 '+dur(d):'')+(p?.past?(d?'・':'')+dueName(a).replace('まで','')+'の期限を過ぎています':p?.over?(d?'・':'')+'期限までの日数が足りません':''));
+  text('all','全体 '+dur(t)+' / '+dur(a.goal)+(left>0?'・'+dueName(a):''));
   text('go',on?'停止':'開始');$('go').classList.toggle('run',on);
-  const pc=pace(a);if($('pace').innerHTML!==pc)$('pace').innerHTML=pc;
   for(const li of $('list').children){
-    const x=acts.find(x=>x.id===li.dataset.id),r=st.timer.on&&st.timer.a===x.id,l=x.goal-sumOf(x.id);
-    li.className=(x.id===sel?'sel ':'')+(r?'live':'');
-    li.querySelector('.pick').setAttribute('aria-pressed',x.id===sel);
-    const sm=li.querySelector('small');sm.textContent=l>0?(r?clock(l):'残り '+dur(l)):'達成 '+(r?clock(x.goal-l):dur(x.goal-l));const em=document.createElement('em');em.textContent=per(x.goal-l,x.goal);sm.append(em);
-    li.querySelector('.bar i').style.width=pct(x);
-    const b=li.querySelector('.play'),s=r?'stop':'play';
+    const x=acts.find(x=>x.id===li.dataset.id),r=!!st.timer.on&&st.timer.a===x.id,l=x.goal-sumOf(x.id),q=plan(x);
+    const cl=(x.id===sel?'sel ':'')+(r?'live':'');if(li.className!==cl){li.className=cl;li.firstChild.setAttribute('aria-pressed',x.id===sel)}
+    const v=r?'計測中':l<=0?'目標達成':!q?.daily?'残り '+dur(l):q.rem?'あと '+hm2(q.rem):'今日は達成',sm=li.querySelector('small');if(sm.textContent!==v)sm.textContent=v;
+    const b=li.lastChild,s=r?'stop':'play';
     if(b.dataset.s!==s){b.dataset.s=s;b.innerHTML=ICON[s];b.setAttribute('aria-label',x.name+(r?'を停止':'を開始'))}
   }
 }
-/* 直近4週間の平均から達成時期を見積もる */
+/* 0.1%動くまでは描き直さない */
+function wide(e,x){const w=(Math.min(1,Math.max(0,x))*100).toFixed(1)+'%';if(e.style.width!==w)e.style.width=w}
 /* 期限から逆算した1日の必要時間。今日の分は朝の時点の残りから決まり、1日の中では変わらない */
 const yearEnd=()=>new Date().getFullYear()+'-12-31';
 function plan(a){
@@ -216,21 +217,16 @@ function plan(a){
   if(left<=0)return null;
   if(end<=now)return{past:true};
   const days=Math.round((end-t0)/864e5),daily=left/days;
+  if(daily>864e5)return{over:true}; /* 1日に収まらない量は「今日の分」として出さない */
   return{daily,rem:Math.max(0,daily-done),days};
 }
 const dueName=a=>{if(!a.due)return'年内';const [y,m,d]=a.due.split('-').map(Number);return(y!==new Date().getFullYear()?y+'年':'')+m+'月'+d+'日まで'};
-function pace(a){
-  const p=plan(a);if(!p)return'';
-  if(p.past)return'<p>'+esc(dueName(a).replace('まで',''))+'の期限を過ぎています</p>';
-  const head=a.due?dueName(a).replace('まで','')+'達成に':'年内達成に';
-  return`<div><span>${esc(head)}</span><b>${hm2(p.daily)}<small>/日</small></b></div><div><span>今日のこり</span>`+(p.rem>0?`<b>${hm2(p.rem)}</b>`:'<b class="ok">達成</b>')+'</div>';
-}
 /* 今日の分を終えるには、いつまでに始める必要があるか。設定した時間を切ったら知らせる */
 function due(){
   const now=Date.now(),out=[];
   for(const a of acts){
     if(!a.warn||st.timer.on&&st.timer.a===a.id)continue;
-    const p=plan(a);if(!p||p.past||!p.rem)continue;
+    const p=plan(a);if(!p||p.past||p.over||!p.rem)continue;
     const by=midnight(now,1)-p.rem;if(by-now>a.warn*H)continue;
     out.push({a,rem:p.rem,by,late:by<now});
   }
@@ -334,8 +330,8 @@ function drawSpan(merged,now){
     return days.filter(k=>merged[k][a]).map(k=>`<li><button data-to="d" data-k="${k}"><span>${k===key(now)?'今日':jp(k)}</span><b>${dur(merged[k][a])}</b></button></li>`).join('');
   };
   drawGraph(merged,rows,ids,a0,a1,now,sum);
-  $('log').innerHTML=!ids.length?'<li class="none">記録はありません</li>':one?inner(ids[0].id,'one'):ids.map(a=>{const o=opened.has(a.id),on=r?.a===a.id&&now<a1&&now>=a0,p=d[a.id]/sum*100;
-    return`<li class="grp"><button data-g="${esc(a.id)}" aria-expanded="${o}"><i class="${color(a)}"></i><b>${esc(a.name)}</b><small>${on?'計測中':p<1?'1%未満':Math.round(p)+'%'}</small><span>${dur(d[a.id])}</span>${ICON.down}</button>${o?`<ul>${inner(a.id,a.id)}</ul>`:''}</li>`}).join('');
+  $('log').innerHTML=!ids.length?'<li class="none">記録はありません</li>':one?inner(ids[0].id,'one'):ids.map(a=>{const o=opened.has(a.id),on=r?.a===a.id&&now<a1&&now>=a0;
+    return`<li class="grp"><button data-g="${esc(a.id)}" aria-expanded="${o}"><i class="${color(a)}"></i><b>${esc(a.name)}</b><small>${on?'計測中':''}</small><span>${dur(d[a.id])}</span>${ICON.down}</button>${o?`<ul>${inner(a.id,a.id)}</ul>`:''}</li>`}).join('');
 }
 function drawLog(){
   const now=Date.now(),today=midnight(now);
@@ -397,7 +393,7 @@ $('go').onclick=()=>toggle(sel);
 $('list').onclick=e=>{const id=e.target.closest('li')?.dataset.id;if(!id)return;if(e.target.closest('.play'))toggle(id);else if(e.target.closest('.pick')){sel=id;store.set('sel',id);tick();saveCard()}};
 $('chips').onclick=e=>{const b=e.target.closest('button');if(b){filter=b.dataset.id;drawLog();
   toSpan()}};
-$('cells').onclick=e=>{const k=e.target.dataset.k;if(k){if(mode==='d'){day=k;trail=[];drawLog()}else{const y=scrollY;go('d',k);scrollTo(0,y)}}};
+$('cells').onclick=e=>{const k=e.target.dataset.k;if(k){if(mode==='d'){day=k;trail=[];drawLog()}else go('d',k);toSpan()}};
 $('cells').onkeydown=e=>{const n={ArrowLeft:-7,ArrowRight:7,ArrowUp:-1,ArrowDown:1}[e.key];if(!n)return;e.preventDefault();const c=[...$('cells').children],t=c[c.indexOf(document.activeElement)+n];if(t){day=t.dataset.k;drawLog();$('cells').querySelector('[aria-pressed=true]').scrollIntoView({block:'nearest',inline:'nearest'})}};
 $('spans').onclick=e=>{const m=e.target.dataset.m;if(m&&m!==mode){trail=[];mode=m;store.set('span',m);drawLog()}};
 $('gbtn').onclick=()=>{graph=!graph;pick=-1;store.set('graph',graph);drawLog();if(graph)$('graph').scrollIntoView({block:'nearest'})};
@@ -457,13 +453,17 @@ addEventListener('keydown',e=>{if(e.code!=='Space'||e.repeat||tab!=='timer'||!se
 const trim=()=>{const x=$('scr').scrollLeft;for(const m of $('months').children)m.style.visibility=m.offsetLeft<x-1?'hidden':''};
 $('scr').onscroll=trim;
 
-let minute=0;
-setInterval(()=>{
-  const r=live(),a=r&&acts.find(x=>x.id===r.a),l=a?a.goal-sumOf(a.id):0,t=a?clock(l>0?l:sumOf(a.id))+' '+a.name:'作業タイマー';if(document.title!==t)document.title=t;
-  if(document.hidden)return;const m=Math.floor(Date.now()/60e3);if(tab==='timer'&&acts.length)tick();
-  if(m!==minute){if(tab==='log')drawLog();checkLong();drawAlert()}minute=m},250);
-setInterval(notify,30e3);
-document.addEventListener('visibilitychange',()=>{saveCard(true);if(!document.hidden){draw();sync();checkLong()}});
+/* 計測中のタイマー画面だけ、数字が変わる瞬間に1秒に1回。それ以外は1分に1回。アプリが裏にある間は止める */
+function beat(){
+  clearTimeout(beatAt);if(APP&&document.hidden)return;
+  const now=Date.now(),r=live(),a=r&&acts.find(x=>x.id===r.a),m=Math.floor(now/60e3);
+  if(!APP){const l=a?a.goal-sumOf(a.id):0,t=a?clock(l>0?l:sumOf(a.id))+' '+a.name:'作業タイマー';if(document.title!==t)document.title=t}
+  if(!document.hidden){if(tab==='timer'&&acts.length)tick();if(m!==minute){if(minute){if(tab==='log')drawLog();checkLong();drawAlert()}minute=m}}
+  clearTimeout(beatAt);beatAt=setTimeout(beat,r&&(!APP||tab==='timer')?1000-(now-r.s)%1000+8:60e3-now%60e3+20);
+}
+if(!APP)setInterval(notify,30e3);
+/* アプリで画面に戻ったときの描き直しは onNative が1回だけ行う */
+document.addEventListener('visibilitychange',()=>{if(APP){if(document.hidden){clearTimeout(beatAt);saveCard()}return}saveCard(true);if(!document.hidden){draw();sync();checkLong()}});
 addEventListener('online',()=>{retry=0;cloud.start(onUser);sync()});
 addEventListener('storage',e=>{if(/^wt-(base|ops|cfg)$/.test(e.key)&&!busy){base=store.get('base',base);ops=store.get('ops',ops);cfg=store.get('cfg',null);derive();draw()}});
 
@@ -474,7 +474,7 @@ if(CARD)Promise.race([saveCard(true),new Promise(r=>setTimeout(r,1500))]).then(r
 /* 通知のボタンが押されたとき、画面に戻ったときにアプリ側から呼ばれる */
 /* スマホの「戻る」: 記録の中で移った分を戻り、次にタイマーへ、最後にアプリを裏に回す */
 if(APP)window.onBack=()=>{const d=document.querySelector('dialog[open]');if(d){if(d.id==='d-long')still();d.close();return true}if(tab==='log'){if(!back())show('timer');return true}return false};
-if(APP)window.onNative=()=>{drawCardSw();saveCard(true);draw();sync()};
+if(APP)window.onNative=()=>{drawCardSw();saveCard(true);draw();sync();checkLong()};
 /* 画面を出してから、ログインと同期の部品を読み込む */
 requestAnimationFrame(()=>setTimeout(()=>cloud.start(onUser)));setTimeout(()=>cloud.start(onUser),1000);
 try{localStorage.removeItem('wt-shas')}catch{}

@@ -17,7 +17,7 @@ final class Core {
     long today(){return done+(on?Math.max(0,now-Math.max(start,day0(now))):0);}
     long sum(){return total+(on?Math.max(0,now-start):0);}
     long left(){return goal-sum();}
-    long need(){long days=Math.round((end-day0(now))/(double)DAY);return days<=0?0:Math.max(0,goal-(sum()-today()))/days;}
+    long need(){long days=Math.round((end-day0(now))/(double)DAY);long d=days<=0?0:Math.max(0,goal-(sum()-today()))/days;return d>DAY?0:d;}
     long rem(){return need()-today();}
   }
   static Plan plan(JSONObject snap,long now){JSONObject t=snap.optJSONObject("timer");boolean on=t!=null&&t.optBoolean("on");return new Plan(snap,on,on?t.optLong("s"):0,now);}
@@ -98,6 +98,17 @@ final class Core {
   }
   static List<JSONObject> unsent(JSONObject d) throws JSONException{List<JSONObject> q=new ArrayList<JSONObject>();JSONArray in=d.getJSONArray("inbox");for(int i=0;i<in.length();i++)if(!in.getJSONObject(i).optBoolean("sent"))q.add(in.getJSONObject(i).getJSONObject("op"));return q;}
 
+  /** 記録の版だけを読む。前回と同じなら、中身は読まなくてよい */
+  static String sig(Http h,String host,String project,String uid) throws IOException,JSONException{
+    StringBuilder s=new StringBuilder();String page="";
+    do{
+      String b=h.call(host+API+root(project)+"/users/"+uid+"/data?pageSize=300&mask.fieldPaths=on"+(page.isEmpty()?"":"&pageToken="+java.net.URLEncoder.encode(page,"UTF-8")),null);
+      JSONObject r=b==null?new JSONObject():new JSONObject(b);JSONArray a=r.optJSONArray("documents");
+      for(int i=0;a!=null&&i<a.length();i++)s.append(a.getJSONObject(i).getString("name")).append(' ').append(a.getJSONObject(i).optString("updateTime")).append('\n');
+      page=r.optString("nextPageToken");
+    }while(!page.isEmpty());
+    return s.toString();
+  }
   static JSONObject pull(Http h,String host,String project,String uid) throws IOException,JSONException{
     JSONObject all=new JSONObject();String page="";
     do{

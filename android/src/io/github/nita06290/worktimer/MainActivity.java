@@ -13,7 +13,7 @@ public class MainActivity extends Activity {
   @Override protected void onCreate(Bundle b){
     super.onCreate(b);me=this;boolean night=(getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
     if(!night)getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|0x10);
-    web=new WebView(this);web.setBackgroundColor(night?0xff121115:0xffffffff);web.setOverScrollMode(View.OVER_SCROLL_NEVER);setContentView(web);
+    web=new WebView(this);web.setBackgroundColor(night?0xff151419:0xfffaf9fb);web.setOverScrollMode(View.OVER_SCROLL_NEVER);setContentView(web);
     WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setTextZoom(100);
     web.addJavascriptInterface(new Bridge(),"Native");
     web.setWebViewClient(new WebViewClient(){
@@ -29,7 +29,10 @@ public class MainActivity extends Activity {
     web.loadUrl(BASE);SyncJob.often(this);
   }
   @Override protected void onResume(){super.onResume();live=true;js("window.onNative&&onNative()");}
-  @Override protected void onPause(){super.onPause();live=false;SyncJob.soon(this);}
+  @Override protected void onPause(){super.onPause();live=false;if(Store.unsent(this))SyncJob.soon(this);}
+  /** 見えていない間は、画面側の描画と動きを止める。保存の途中なら、それは最後まで続く */
+  @Override protected void onStop(){super.onStop();if(web!=null)web.onPause();}
+  @Override protected void onStart(){super.onStart();if(web!=null)web.onResume();}
   @Override protected void onDestroy(){if(me==this)me=null;if(web!=null){web.destroy();web=null;}super.onDestroy();}
   /** 画面の中で戻れるときは戻り、戻る先がなければアプリを裏に回す */
   @Override public void onBackPressed(){if(web==null){moveTaskToBack(true);return;}web.evaluateJavascript("!!(window.onBack&&onBack())",new ValueCallback<String>(){public void onReceiveValue(String v){if(!"true".equals(v))moveTaskToBack(true);}});}
@@ -71,7 +74,7 @@ public class MainActivity extends Activity {
       synchronized(Store.class){try{
         JSONObject d=Store.read(c);JSONArray in=d.getJSONArray("inbox"),rest=new JSONArray();for(int i=n;i<in.length();i++)rest.put(in.get(i));
         d.put("inbox",rest);if(rest.length()==0){if("null".equals(snap))d.remove("snap");else d.put("snap",new JSONObject(snap));}
-        Store.write(c,d);if(rest.length()>0)return false;
+        Store.write(c,d);Store.pref(c,"card").edit().remove("sig").commit();if(rest.length()>0)return false;
       }catch(JSONException e){return true;}}
       Panel.show(c,true);return true;
     }

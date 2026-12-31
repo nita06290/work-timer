@@ -49,8 +49,9 @@ final class Net {
           Core.Sent r=Core.send(h,HOST,PROJECT,uid,q);if(r.n==0)return;
           synchronized(Store.class){JSONObject x=Store.read(c);Core.mark(x,q.subList(0,r.n),r.end);Store.write(c,x);}continue;
         }
+        String sig=Core.sig(h,HOST,PROJECT,uid);if(sig.equals(Store.pref(c,"card").getString("sig","")))return;
         String was=p.toString();JSONObject n=Core.snap(Core.pull(h,HOST,PROJECT,uid),p,System.currentTimeMillis());
-        synchronized(Store.class){JSONObject x=Store.read(c),y=x.optJSONObject("snap");if(y==null||!y.toString().equals(was)||!Core.unsent(x).isEmpty()||n==null)return;x.put("snap",n);Store.write(c,x);}
+        synchronized(Store.class){JSONObject x=Store.read(c),y=x.optJSONObject("snap");if(y==null||!y.toString().equals(was)||!Core.unsent(x).isEmpty()||n==null)return;x.put("snap",n);Store.write(c,x);Store.pref(c,"card").edit().putString("sig",sig).commit();}
         Panel.show(c,false);return;
       }
     }

@@ -9,6 +9,12 @@ adb shell wm size 1080x2424;adb shell wm density 420;adb shell cmd uimode night 
 # 「戻る」: 記録タブ → タイマー → アプリを裏へ
 adb shell am start -W -n $P/.MainActivity;sleep 3;adb shell input tap 810 2290;sleep 2;adb exec-out screencap -p > $O/b1.png;adb shell input keyevent BACK;sleep 2;adb exec-out screencap -p > $O/b2.png
 echo "back1 $(adb shell dumpsys window | grep mCurrentFocus)" >> $O/back.txt;adb shell input keyevent BACK;sleep 2;echo "back2 $(adb shell dumpsys window | grep mCurrentFocus)" >> $O/back.txt
+# 使った処理時間（1/100秒）。表示中と、裏に回したあとの30秒ずつを比べる
+cpu(){ for i in $(adb shell "ps -A -o PID,NAME" | grep -E "worktimer|webview.*sandboxed" | awk '{print $1}');do adb shell cat /proc/$i/stat;done | awk '{s+=$14+$15} END{print s+0}'; }
+adb root;sleep 4
+adb shell am start -W -n $P/.MainActivity;sleep 15;A=$(cpu);sleep 30;B=$(cpu);echo "front30 $((B-A))" >> $O/back.txt
+adb shell input keyevent HOME;sleep 10;A=$(cpu);sleep 30;B=$(cpu);echo "back30 $((B-A))" >> $O/back.txt
+adb shell am start -W -n $P/.MainActivity;sleep 4;adb exec-out screencap -p > $O/b3.png
 adb shell input keyevent HOME;sleep 4
 F="adb shell am broadcast -n $P/.Fake --es do"
 shade(){ adb shell cmd statusbar expand-notifications;sleep 3; }

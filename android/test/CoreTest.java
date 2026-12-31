@@ -36,5 +36,9 @@ public class CoreTest{
   JSONObject e=new JSONObject().put("snap",new JSONObject().put("uid","u").put("a","a1").put("goal",360000000L).put("total",0).put("k","x").put("done",0).put("end",at(31,0,0)+366*24*Hh).put("timer",new JSONObject().put("on",false))).put("inbox",new JSONArray());
   Core.press(e,true,at(30,23,50));Core.press(e,false,at(31,0,20));ok("日またぎ",Core.plan(e.getJSONObject("snap"),at(31,0,30)).today()==20*M&&e.getJSONObject("snap").getLong("total")==30*M,e);
   ok("期限切れ",Core.plan(e.getJSONObject("snap").put("end",at(1,0,0)),T).need()==0,"");
+  /* 1日に収まらない量は「今日の分」にしない */
+  ok("1日を超える",Core.plan(new JSONObject().put("goal",100*Hh).put("total",0).put("k","x").put("end",at(31,0,0)),T).need()==0,"");
+  /* 変化がないときは読まない */
+  String g1=Core.sig(H,HOST,PR,"u"),g2=Core.sig(H,HOST,PR,"u");ctl("put(R+'/users/u/data/2026-11',{})");ok("版だけの確認",g1.equals(g2)&&g1.length()>0&&!g1.equals(Core.sig(H,HOST,PR,"u")),g1);
   System.out.println("NG数 "+bad);System.exit(bad);
  }}

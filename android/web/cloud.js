@@ -14,10 +14,15 @@ const cloud=(()=>{
     const r=await fetch(API+path+query,{method:body?'POST':'GET',cache:'no-store',headers:{authorization:'Bearer '+await token(),...(body&&{'content-type':'application/json'})},body:body&&JSON.stringify(body)});
     if(!r.ok){let m='',t='';try{const j=await r.json(),x=j.error??j[0]?.error;m=x?.message??'';t=x?.status}catch{}throw fail(r.status===401||r.status===403?'permission':/FAILED_PRECONDITION|ABORTED|ALREADY_EXISTS/.test(t)?'http-409':'http-'+r.status,'HTTP '+r.status+' '+m.slice(0,160))}return r.json();
   }
-  async function list(u){
-    const d={};let page='';
-    do{const r=await call(dir(u),null,'?pageSize=300'+(page&&'&pageToken='+encodeURIComponent(page)));for(const x of r.documents??[])d[last(x.name)]=decs(x.fields);page=r.nextPageToken||''}while(page);
-    return d;
+  /* have = 前回読んだ内容と版。2回目からは版だけを聞き、変わったものだけ読む。何も変わっていなければ null */
+  async function list(u,have){
+    const d={},ver={},ask=have?'&mask.fieldPaths=on':'';let page='';
+    do{const r=await call(dir(u),null,'?pageSize=300'+ask+(page&&'&pageToken='+encodeURIComponent(page)));for(const x of r.documents??[]){const k=last(x.name);ver[k]=x.updateTime;if(!have)d[k]=decs(x.fields)}page=r.nextPageToken||''}while(page);
+    if(!have)return{d,ver};
+    const ks=Object.keys(ver),diff=ks.filter(k=>ver[k]!==have.ver[k]);if(!diff.length&&ks.length===Object.keys(have.ver).length)return null;
+    for(const k of ks)d[k]=have.d[k];
+    if(diff.length)for(const x of await call(ROOT+':batchGet',{documents:diff.map(k=>dir(u)+'/'+k)}))if(x.found){const k=last(x.found.name);d[k]=decs(x.found.fields);ver[k]=x.found.updateTime}else if(x.missing){const k=last(x.missing);delete d[k];delete ver[k]}
+    return{d,ver};
   }
   const say=m=>{const e=document.querySelector('#login .err');e.textContent=m;e.hidden=!m};
   window.cloudWhy=()=>say(Native.why());
@@ -30,11 +35,11 @@ const cloud=(()=>{
     login(){Native.login()},
     logout(){stop();Native.logout()},
     listen(u,next,bad){
-      stop();let on=true,busy=false,more=false;
+      stop();let on=true,busy=false,more=false,have=null;
       const run=async()=>{
         if(!on||document.hidden)return;if(busy){more=true;return}busy=true;
         /* 読んでいる間に自分が書いたら、古い内容かもしれないので読み直す */
-        try{let d,w;do{w=writes;d=await list(u)}while(w!==writes);if(on)next(d)}catch(e){if(on&&/permission|unauth/.test(e.code)){say('記録を読み込めませんでした（'+e.message+'）');bad(e)}}
+        try{let x,w;do{w=writes;x=await list(u,have)}while(w!==writes);if(on&&x){have=x;next({...x.d})}}catch(e){have=null;if(on&&/permission|unauth/.test(e.code)){say('記録を読み込めませんでした（'+e.message+'）');bad(e)}}
         busy=false;if(more){more=false;run()}
       };
       again=run;const t=setInterval(run,20000);document.addEventListener('visibilitychange',run);
