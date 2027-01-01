@@ -84,6 +84,7 @@ public class MainActivity extends Activity {
     @JavascriptInterface public void token(final int id){new Thread(new Runnable(){public void run(){String t=null,e="offline";try{t=Net.token(c);}catch(Net.Denied x){e="unauth";}catch(Exception x){}js("cloud.got("+id+","+(t==null?"null":JSONObject.quote(t))+",'"+e+"')");}}).start();}
     /** ホーム画面に置く確認を出す。対応していないホーム画面なら false */
     @JavascriptInterface public boolean pin(){android.appwidget.AppWidgetManager m=android.appwidget.AppWidgetManager.getInstance(c);return m!=null&&m.isRequestPinAppWidgetSupported()&&m.requestPinAppWidget(new ComponentName(c,Widget.class),null,null);}
+    @JavascriptInterface public String version(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(android.content.pm.PackageManager.NameNotFoundException e){return "";}}
     @JavascriptInterface public boolean canNotify(){return MainActivity.this.canNotify();}
     @JavascriptInterface public void askNotify(){runOnUiThread(new Runnable(){public void run(){if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0)requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},1);}});}
     @JavascriptInterface public void openNotify(){startActivity(new Intent("android.settings.APP_NOTIFICATION_SETTINGS").putExtra("android.provider.extra.APP_PACKAGE",getPackageName()));}

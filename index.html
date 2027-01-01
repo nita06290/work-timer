@@ -76,7 +76,7 @@ h2{font-size:13px;font-weight:400;color:var(--sub)}
 #alert{grid-column:1/-1;width:100%;display:flex;gap:12px;align-items:center;justify-content:space-between;text-align:left;background:var(--fill);color:var(--ink);border-radius:10px;padding:12px 14px;margin-bottom:12px;font-size:13px;line-height:1.5}
 #alert span:last-child{flex:none;background:var(--go);color:var(--on);border-radius:8px;padding:0 14px;line-height:34px;font-weight:500}
 dialog p,dialog li{font-size:14px;color:var(--sub)}dialog a{color:var(--go)}
-dialog h3{font-size:14px;font-weight:500;margin:22px 0 4px}#d-quick h2{margin-bottom:0}#d-quick .acts{margin-top:12px}#pin-t{margin-top:10px}
+#d-quick h2{margin-bottom:8px}#d-quick .acts{margin-top:12px}
 dialog ol{margin:6px 0 12px;padding-left:1.4em;display:grid;gap:8px}
 #first{max-width:420px;margin:6vh auto 0}#first h1{font-size:22px;line-height:1.35;margin-bottom:28px}
 form{display:grid;gap:18px}
@@ -91,7 +91,14 @@ dialog h2{font-size:16px;font-weight:500;color:var(--ink);margin-bottom:18px}
 .acts .ok{background:var(--go);color:var(--on)}
 .del{min-height:44px;color:var(--bad);font-size:14px;justify-self:center;padding:0 12px}
 
-#chips{position:sticky;top:env(safe-area-inset-top,0px);z-index:1;background:var(--bg);display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:-10px -20px 14px;padding:10px 20px}
+#top{position:sticky;top:env(safe-area-inset-top,0px);z-index:1;background:var(--bg);display:flex;align-items:center;margin:-10px -20px 14px}#top .gear{flex:none;margin:0 10px 0 0}
+#chips{flex:1;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:10px 20px;mask-image:linear-gradient(90deg,#000 calc(100% - 20px),#0000);-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 20px),#0000)}
+.gear{width:44px;height:44px;display:grid;place-items:center;color:var(--sub);border-radius:12px}.gear:active{background:var(--fill)}.gear svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+#stage{position:relative}#stage .gear{position:absolute;right:-10px;top:-4px}#stage header{padding:0 36px}
+#d-set h2{margin-bottom:12px}.rows{border-radius:12px;background:light-dark(#f5f3f8,#26252d);margin-bottom:12px}.rows button{width:100%;min-height:58px;padding:9px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left}.rows button:not([hidden])~button{border-top:1px solid light-dark(#e5e2ea,#34323d)}
+.rows small{display:block;font-size:12px;line-height:1.5;color:var(--sub);overflow-wrap:anywhere}.rows svg{width:18px;height:18px;flex:none;fill:none;stroke:var(--sub);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.rows i{flex:none;position:relative;width:42px;height:24px;border-radius:12px;background:light-dark(#cfcbd7,#45434e);transition:background .15s}.rows i::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .15s}.rows [aria-checked=true] i{background:var(--go)}.rows [aria-checked=true] i::after{transform:translateX(18px)}
+#ver{text-align:center;font-size:12px;margin-bottom:6px}#ver:empty{display:none}
 #chips button{flex:none;height:36px;padding:0 14px;border-radius:9px;background:var(--fill);font-size:13px;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #chips [aria-pressed=true]{background:var(--l1);font-weight:500}
 #cal{margin:6px 0 20px}
@@ -128,11 +135,11 @@ dialog h2{font-size:16px;font-weight:500;color:var(--ink);margin-bottom:18px}
 #read{display:grid;grid-template-columns:1fr auto;align-content:start;min-height:92px;column-gap:12px}#read b{grid-column:1;font-size:14px;font-weight:400;color:var(--sub)}#read strong{grid-column:1;font-size:20px;font-weight:400;line-height:1.3}#read small{grid-column:1/-1;font-size:13px;color:var(--sub);margin-top:2px}#read small i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px}#read .text{grid-column:2;grid-row:1/3;align-self:center;color:var(--go);font-weight:500;padding-right:0}
 #bars{position:relative;display:flex;padding:10px 0 0 52px;touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:pointer;border-radius:6px;isolation:isolate}
 #bars>i{position:absolute;left:52px;right:0;height:1px;background:var(--line);z-index:-1;}#bars>i em{position:absolute;right:100%;margin-right:8px;top:-9px;font:400 12px/18px inherit;font-size:12px;line-height:18px;font-style:normal;color:var(--sub);white-space:nowrap}
-#bars .col{flex:1;display:flex;flex-direction:column;align-items:center;border-radius:6px 6px 0 0}#bars .col>div{flex:1;width:min(24px,72%);display:flex;flex-direction:column;justify-content:flex-end;gap:2px}#bars.mm .col>div{width:calc(100% - 2px)}#bars.md .col>div{width:calc(100% - 3px)}
+#bars .col{flex:1;display:flex;flex-direction:column;align-items:center;border-radius:6px}#bars .col>div{flex:1;width:min(24px,72%);display:flex;flex-direction:column;justify-content:flex-end;gap:2px}#bars.mm .col>div{width:calc(100% - 2px)}#bars.md .col>div{width:calc(100% - 3px)}
 #bars s{display:block;flex:none;min-height:2px}#bars s:first-child{border-radius:3px 3px 0 0}#bars.mm s:first-child,#bars.md s:first-child{border-radius:3px 3px 0 0}
 #bars .col span{height:var(--lb);font-size:12px;line-height:16px;padding-top:6px;color:var(--sub);white-space:nowrap;width:0;display:flex;justify-content:center}#bars q{flex:none;quotes:none;text-align:center}#bars .now span{color:var(--ink);font-weight:500}#bars .on{background:var(--fill)}#bars .on span{color:var(--ink)}
 @media(min-width:820px){
-main{padding-top:112px;padding-bottom:48px}#chips{top:60px}
+main{padding-top:112px;padding-bottom:48px}#top{top:60px}
 nav::after{display:none}nav{inset:0 0 auto;justify-content:center;gap:28px;border:0;border-bottom:1px solid var(--line);padding:0}
 nav button{flex:none;height:60px;font-size:15px;border-bottom:2px solid transparent;padding:2px 4px 0}nav svg{display:none}
 nav [aria-selected=true]{border-color:var(--ink)}
@@ -172,6 +179,7 @@ nav [aria-selected=true]{border-color:var(--ink)}
 <div id="work" hidden>
 <button id="alert" hidden></button>
 <div id="stage">
+<button class="gear" aria-label="設定"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
 <header><h1 id="name"></h1><button class="text" id="edit">編集</button></header>
 <p id="cap">残り</p>
 <p id="big" role="timer" aria-live="off"><span id="b-hm"></span><small id="b-s"></small></p>
@@ -184,7 +192,7 @@ nav [aria-selected=true]{border-color:var(--ink)}
 </section>
 
 <section id="p-log" role="tabpanel" aria-labelledby="t-log" hidden>
-<div id="chips" role="group" aria-label="作業で絞り込み"></div>
+<div id="top"><div id="chips" role="group" aria-label="作業で絞り込み"></div><button class="gear" aria-label="設定"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button></div>
 <div id="cal"><div id="heat"><div id="days" aria-hidden="true"><span></span><span>月</span><span></span><span>水</span><span></span><span>金</span><span></span></div>
 <div id="scr"><div id="months" aria-hidden="true"></div><div id="cells"></div></div></div>
 <p class="key" aria-hidden="true">少<i></i><i class="v1"></i><i class="v2"></i><i class="v3"></i><i class="v4"></i><i class="v5"></i>多</p>
@@ -195,10 +203,6 @@ nav [aria-selected=true]{border-color:var(--ink)}
 <div id="body"><div id="total"><p id="sum"></p><button class="text" id="addlog">記録を追加</button></div><div id="mix" aria-hidden="true"></div><ul id="log"></ul>
 <div id="graph" hidden><button id="gbtn" aria-expanded="false" aria-controls="plot"><span>グラフ</span><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4.500 7l4.500 4.500L13.500 7"/></svg></button>
 <div id="plot" hidden><div id="read" aria-live="polite"></div><div id="bars" role="img" tabindex="0"></div></div></div></div>
-<div style="height:28px"></div>
-<button class="text more" id="quick" hidden>すばやく開始・停止する方法</button>
-<button class="text more" id="cardsw" hidden></button>
-<button class="text more" id="logout">ログアウト</button>
 </section>
 </main>
 
@@ -223,13 +227,20 @@ nav [aria-selected=true]{border-color:var(--ink)}
 <button type="button" class="del" id="ses-del"></button>
 </form></dialog>
 
-<dialog id="d-quick" aria-labelledby="quick-h"><h2 id="quick-h">すばやく開始・停止する方法</h2>
-<h3>ホーム画面のウィジェット</h3><p>残り時間を見ながら、1回押すだけで切り替えられます。</p>
-<div class="acts"><button type="button" class="ok" id="pin">ホーム画面に置く</button></div>
-<p id="pin-t" hidden>ホーム画面の何もない所を長押しし、「ウィジェット」から WorkOn を選んでください。</p>
-<h3>背面を2回タップ（Pixel 4a 5G以降）</h3>
+<dialog id="d-quick" aria-labelledby="quick-h"><h2 id="quick-h">背面を2回タップで開始・停止</h2>
+<p>Pixel 4a 5G以降で使えます。</p>
 <ol><li>スマホの設定で「システム」→「ジェスチャー」→「クイックタップ」を開き、オンにする</li><li>「アプリを開く」を選び、その横の歯車を押す</li><li>WorkOn の横の歯車を押し、「開始・停止」を選ぶ</li></ol>
-<p>開始は1回、停止は2回ふるえます。</p>
+<p>開始は1回、停止は2回ふるえます。ほかの機種では、WorkOn のアイコンを長押しすると「開始・停止」が出ます。</p>
+<div class="acts"><button type="button" data-close>閉じる</button></div>
+</dialog>
+<dialog id="d-set" aria-labelledby="set-h"><h2 id="set-h">設定</h2>
+<div class="rows">
+<button type="button" id="cardsw" role="switch" hidden><span>通知で開始・停止<small id="card-t" hidden></small></span><i></i></button>
+<button type="button" id="pin" hidden><span>ホーム画面に置く<small id="pin-t">残り時間と開始・停止ボタン</small></span><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M7 4.500L11.500 9 7 13.500"/></svg></button>
+<button type="button" id="quick" hidden><span>背面を2回タップ<small>開始・停止の設定方法</small></span><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M7 4.500L11.500 9 7 13.500"/></svg></button>
+</div>
+<div class="rows"><button type="button" id="logout"><span>ログアウト<small id="mail"></small></span></button></div>
+<p id="ver"></p>
 <div class="acts"><button type="button" data-close>閉じる</button></div>
 </dialog>
 <dialog id="d-long" aria-labelledby="long-h"><h2 id="long-h">まだ続けていますか</h2>

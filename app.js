@@ -162,7 +162,10 @@ function saveCard(force){
 }
 /* 日付が変わっても古い数字が残らないよう、ときどき裏で描き直してもらう（間隔はChromeが決める） */
 if(CARD)navigator.serviceWorker.ready.then(r=>r.periodicSync?.register('wt-card',{minInterval:6*H})).catch(()=>{});
-function drawCardSw(){const b=$('cardsw');b.hidden=!CARD&&!APP;if(APP){b.textContent='通知での開始・停止：'+(!store.get('card',true)?'オフ':APP.canNotify()?'オン':'許可が必要です');return}if(CARD)b.textContent='通知での開始・停止：'+(cardOn()?'オン':'オフ')}
+function drawCardSw(){
+  const b=$('cardsw'),want=store.get('card',true),ok=APP?APP.canNotify():CARD&&cardOn();b.hidden=!CARD&&!APP;
+  b.setAttribute('aria-checked',!!(want&&ok));$('card-t').hidden=!APP||!want||ok;$('card-t').textContent='スマホの設定で通知の許可が必要です';
+}
 $('cardsw').onclick=async()=>{
   if(APP){if(store.get('card',true)&&!APP.canNotify())APP.openNotify();else{store.set('card',!store.get('card',true));askCard()}drawCardSw();saveCard(true);return}
   if(cardOn())store.set('card',false);
@@ -280,7 +283,7 @@ function move(n){const t=near(n),[a,b]=range(mode,key(t));if(a>Date.now()||b<=ol
 let trail=[],slide=0,swiped=0;
 function go(m,k){trail.push({mode,day,y:scrollY,name:spanName(...range())});if(trail.length>20)trail.shift();mode=m;day=k;store.set('span',m);slide=1;drawLog();toSpan()}
 function back(){const x=trail.pop();if(!x)return false;mode=x.mode;day=x.day;store.set('span',mode);slide=-1;drawLog();scrollTo(0,x.y);return true}
-function toSpan(){const y=$('spans').getBoundingClientRect().top+scrollY-$('chips').offsetHeight-(innerWidth>=820?60:0);if(scrollY>y)scrollTo(0,y)}
+function toSpan(){const y=$('spans').getBoundingClientRect().top+scrollY-$('top').offsetHeight-(innerWidth>=820?60:0);if(scrollY>y)scrollTo(0,y)}
 /* 期間の名前は、いつも日付で出す。今年でなければ年も付ける */
 function spanName(a0,a1){
   const A=new Date(a0),E=new Date(a1-1),Y=new Date().getFullYear(),md=x=>(x.getMonth()+1)+'/'+x.getDate(),yy=A.getFullYear()!==Y?A.getFullYear()+'年':'';
@@ -444,6 +447,7 @@ for(const b of document.querySelectorAll('[data-login]'))b.onclick=async()=>{
   catch(e){if(!/popup-closed|cancelled-popup/.test(e?.code))loginErr(/popup-blocked/.test(e?.code)?'ログイン画面がブロックされました。ポップアップを許可してください。':'ログインできませんでした。時間をおいてもう一度お試しください。')}
 };
 $('logout').onclick=async()=>{
+  $('d-set').close();
   if(ops.length){text('note','まだ保存できていない記録があります。通信できる状態で、もう一度押してください。');$('note').hidden=false;scrollTo(0,0);sync();return}
   gen++;cfg=null;store.set('cfg',null);base={acts:{},months:{},timer:{}};ops=[];state='';fresh=false;keep();derive();saveCard();
   show('timer');try{await cloud.logout()}catch{}
@@ -476,7 +480,12 @@ if(CARD)navigator.serviceWorker.addEventListener('message',()=>saveCard());
 if(CARD)Promise.race([saveCard(true),new Promise(r=>setTimeout(r,1500))]).then(runQuick);else{saveCard(true);runQuick()}
 /* 通知のボタンが押されたとき、画面に戻ったときにアプリ側から呼ばれる */
 /* スマホの「戻る」: 記録の中で移った分を戻り、次にタイマーへ、最後にアプリを裏に回す */
-if(APP){$('quick').hidden=false;$('quick').onclick=()=>$('d-quick').showModal();$('pin').onclick=()=>{$('pin-t').hidden=APP.pin()}}
+for(const b of document.querySelectorAll('.gear'))b.onclick=()=>{drawCardSw();$('mail').textContent=cfg?.mail||'';$('d-set').showModal()};
+$('d-set').onclick=e=>{if(e.target===$('d-set')){const r=$('d-set').getBoundingClientRect();if(e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right)$('d-set').close()}}; /* 外側を押したら閉じる */
+if(APP){
+  $('quick').hidden=$('pin').hidden=false;$('ver').textContent='バージョン '+APP.version();$('quick').onclick=()=>$('d-quick').showModal();
+  $('pin').onclick=()=>{if(APP.pin())$('d-set').close();else $('pin-t').textContent='ホーム画面を長押しし、「ウィジェット」から WorkOn を選んでください'};
+}
 if(APP)window.onBack=()=>{const d=document.querySelector('dialog[open]');if(d){if(d.id==='d-long')still();d.close();return true}if(tab==='log'){if(!back())show('timer');return true}return false};
 if(APP)window.onNative=()=>{drawCardSw();saveCard(true);draw();sync();checkLong()};
 /* 画面を出してから、ログインと同期の部品を読み込む */
