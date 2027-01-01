@@ -189,7 +189,7 @@ function draw(){
   if(tab==='log')drawLog();
   beat();
 }
-/* 大きく出すのは全体の残り。達成したあとは累計。割合はバーの左下に1つ、今日の分はボタンの下に1行だけ */
+/* 大きく出すのは全体の残り。達成したあとは累計。割合はバーの左下に1つ、今日の分はボタンの下に「あとどれだけ」で出す */
 const pct=x=>(Math.floor(x*1000+1e-6)/10).toFixed(1)+'%'; /* 切り捨て。届く前に100%と出さない */
 function tick(){
   const a=acts.find(x=>x.id===sel);if(!a)return;
@@ -197,7 +197,10 @@ function tick(){
   const c=clock(left<=0?t:left),k=c.length-3;
   text('name',a.name);text('cap',left<=0?'目標を達成・累計':'残り');text('b-hm',c.slice(0,k));text('b-s',c.slice(k));
   wide($('prog'),t/a.goal);text('pct',pct(t/a.goal));text('all',dur(t)+' / '+dur(a.goal));
-  text('today-t','今日 '+dur(d)+(day?' / '+hm2(day):p?.past?'・'+dueName(a).replace('まで','')+'の期限を過ぎています':p?.over?'・期限までの日数が足りません':''));
+  /* 残りと必要な時間は分に切り上げ、済みはその差にする。足し算が画面の上で合うように */
+  const R=day?Math.ceil(p.rem/60e3):0,N=day?Math.ceil(day/60e3):0;
+  text('today-k',!day?'今日':R?'今日はあと':'今日の分は達成');text('today-v',!day?dur(d):R?dur(R*60e3):'');
+  text('today-t',day?(R?dur(N*60e3)+'のうち '+dur((N-R)*60e3)+'済み':'目安 '+dur(N*60e3)+'・実績 '+dur(d)):p?.past?dueName(a).replace('まで','')+'の期限を過ぎています':p?.over?'期限までの日数が足りません':'');
   text('go',on?'停止':'開始');$('go').classList.toggle('run',on);
   for(const li of $('list').children){
     const x=acts.find(x=>x.id===li.dataset.id),r=!!st.timer.on&&st.timer.a===x.id;

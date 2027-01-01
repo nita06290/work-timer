@@ -51,7 +51,7 @@ h1{font-size:17px;font-weight:500;overflow-wrap:anywhere}
 #big{font-size:clamp(50px,15.6vw,84px);line-height:1.25;font-weight:300;letter-spacing:-.025em;white-space:nowrap}#big small{font-size:.4em;font-weight:400;letter-spacing:0;color:var(--sub);margin-left:.08em}
 .bar{display:block;height:3px;border-radius:2px;background:var(--l0);overflow:hidden}
 .bar i{display:block;height:100%;background:var(--go);border-radius:2px}
-#meter{max-width:420px;margin:18px auto 0}#meter{margin-bottom:30px}#meter p{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-top:10px;font-size:13px;color:var(--sub)}#pct{font-size:16px;font-weight:500;line-height:1.3;color:var(--go)}#today-t{font-size:13px;color:var(--sub);margin-top:16px;text-wrap:balance}
+#meter{max-width:420px;margin:18px auto 0}#meter{margin-bottom:30px}#meter p{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-top:10px;font-size:13px;color:var(--sub)}#pct{font-size:16px;font-weight:500;line-height:1.3;color:var(--go)}#tdy{margin-top:20px;font-size:15px}#tdy b{font-size:20px;font-weight:500;margin-left:.4em}#tdy b:empty{display:none}#today-t{font-size:13px;color:var(--sub);margin-top:2px;text-wrap:balance}
 .main{height:50px;width:100%;max-width:420px;border-radius:12px;background:var(--go);color:var(--on);font-size:15px;font-weight:500;letter-spacing:.06em;transition:transform .12s}
 .main:active{transform:scale(.98)}
 .main.run{background:var(--l1);color:var(--ink)}
@@ -176,7 +176,7 @@ nav [aria-selected=true]{border-color:var(--ink)}
 <p id="big" role="timer" aria-live="off"><span id="b-hm"></span><small id="b-s"></small></p>
 <div id="meter"><span class="bar"><i id="prog"></i></span><p><b id="pct"></b><span id="all"></span></p></div>
 <button class="main" id="go"></button>
-<p id="today-t"></p>
+<p id="tdy"><span id="today-k"></span><b id="today-v"></b></p><p id="today-t"></p>
 </div>
 <div><div class="head"><h2>作業</h2><button class="text" id="add">追加</button></div><ul id="list"></ul></div>
 </div>
