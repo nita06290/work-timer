@@ -189,20 +189,20 @@ function draw(){
   if(tab==='log')drawLog();
   beat();
 }
-/* 大きく出すのは「今日の分」だけ。通知（Panel.java）と同じ数字にする。全体の進みは下に1行で添える */
+/* 大きく出すのは全体の残り。達成したあとは累計。割合はバーの左下に1つ、今日の分はボタンの下に1行だけ */
+const pct=x=>(Math.floor(x*1000+1e-6)/10).toFixed(1)+'%'; /* 切り捨て。届く前に100%と出さない */
 function tick(){
   const a=acts.find(x=>x.id===sel);if(!a)return;
-  const on=!!st.timer.on&&st.timer.a===a.id,t=sumOf(a.id),left=a.goal-t,d=dayOf(key(Date.now()),a.id),p=plan(a),day=p?.daily,ok=day&&!p.rem;
-  const c=clock(left<=0?t:!day?left:ok?d:p.rem),k=c.length-3;
-  text('name',a.name);text('cap',left<=0?'目標を達成・累計':!day?'全体の残り':ok?'今日の分は達成':'今日の分 あと');text('b-hm',c.slice(0,k));text('b-s',c.slice(k));
-  wide($('prog'),day?d/day:t/a.goal);
-  text('today-t',day?'今日 '+dur(d)+' / '+hm2(day):(d?'今日 '+dur(d):'')+(p?.past?(d?'・':'')+dueName(a).replace('まで','')+'の期限を過ぎています':p?.over?(d?'・':'')+'期限までの日数が足りません':''));
-  text('all','全体 '+dur(t)+' / '+dur(a.goal)+(left>0?'・'+dueName(a):''));
+  const on=!!st.timer.on&&st.timer.a===a.id,t=sumOf(a.id),left=a.goal-t,d=dayOf(key(Date.now()),a.id),p=plan(a),day=p?.daily;
+  const c=clock(left<=0?t:left),k=c.length-3;
+  text('name',a.name);text('cap',left<=0?'目標を達成・累計':'残り');text('b-hm',c.slice(0,k));text('b-s',c.slice(k));
+  wide($('prog'),t/a.goal);text('pct',pct(t/a.goal));text('all',dur(t)+' / '+dur(a.goal));
+  text('today-t','今日 '+dur(d)+(day?' / '+hm2(day):p?.past?'・'+dueName(a).replace('まで','')+'の期限を過ぎています':p?.over?'・期限までの日数が足りません':''));
   text('go',on?'停止':'開始');$('go').classList.toggle('run',on);
   for(const li of $('list').children){
-    const x=acts.find(x=>x.id===li.dataset.id),r=!!st.timer.on&&st.timer.a===x.id,l=x.goal-sumOf(x.id),q=plan(x);
+    const x=acts.find(x=>x.id===li.dataset.id),r=!!st.timer.on&&st.timer.a===x.id;
     const cl=(x.id===sel?'sel ':'')+(r?'live':'');if(li.className!==cl){li.className=cl;li.firstChild.setAttribute('aria-pressed',x.id===sel)}
-    const v=r?'計測中':l<=0?'目標達成':!q?.daily?'残り '+dur(l):q.rem?'あと '+hm2(q.rem):'今日は達成',sm=li.querySelector('small');if(sm.textContent!==v)sm.textContent=v;
+    const u=sumOf(x.id)/x.goal,v=(u>=1?'達成 ':'')+pct(u),sm=li.querySelector('small');if(sm.textContent!==v)sm.textContent=v;
     const b=li.lastChild,s=r?'stop':'play';
     if(b.dataset.s!==s){b.dataset.s=s;b.innerHTML=ICON[s];b.setAttribute('aria-label',x.name+(r?'を停止':'を開始'))}
   }
@@ -393,7 +393,7 @@ $('go').onclick=()=>toggle(sel);
 $('list').onclick=e=>{const id=e.target.closest('li')?.dataset.id;if(!id)return;if(e.target.closest('.play'))toggle(id);else if(e.target.closest('.pick')){sel=id;store.set('sel',id);tick();saveCard()}};
 $('chips').onclick=e=>{const b=e.target.closest('button');if(b){filter=b.dataset.id;drawLog();
   toSpan()}};
-$('cells').onclick=e=>{const k=e.target.dataset.k;if(k){if(mode==='d'){day=k;trail=[];drawLog()}else go('d',k);toSpan()}};
+$('cells').onclick=e=>{const k=e.target.dataset.k;if(k){if(mode==='d'){day=k;trail=[];drawLog()}else{const y=scrollY;go('d',k);scrollTo(0,y)}}};
 $('cells').onkeydown=e=>{const n={ArrowLeft:-7,ArrowRight:7,ArrowUp:-1,ArrowDown:1}[e.key];if(!n)return;e.preventDefault();const c=[...$('cells').children],t=c[c.indexOf(document.activeElement)+n];if(t){day=t.dataset.k;drawLog();$('cells').querySelector('[aria-pressed=true]').scrollIntoView({block:'nearest',inline:'nearest'})}};
 $('spans').onclick=e=>{const m=e.target.dataset.m;if(m&&m!==mode){trail=[];mode=m;store.set('span',m);drawLog()}};
 $('gbtn').onclick=()=>{graph=!graph;pick=-1;store.set('graph',graph);drawLog();if(graph)$('graph').scrollIntoView({block:'nearest'})};

@@ -48,7 +48,7 @@ h1{font-size:20px;font-weight:600;overflow-wrap:anywhere}
 #big{font-size:clamp(56px,17.5vw,92px);line-height:1.15;font-weight:500;letter-spacing:-.02em;white-space:nowrap}#big small{font-size:.42em;font-weight:400;letter-spacing:0;color:var(--sub);margin-left:.08em}
 .bar{display:block;height:6px;border-radius:3px;background:var(--l0);overflow:hidden}
 .bar i{display:block;height:100%;background:var(--go);border-radius:2px}
-#meter{max-width:420px;margin:18px auto 0}#today-t{font-size:15px;margin:12px 0 32px;min-height:23px}#all,#today-t{text-wrap:balance}#all{font-size:14px;color:var(--sub);margin-top:18px}
+#meter{max-width:420px;margin:18px auto 0}#meter{margin-bottom:30px}#meter p{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-top:10px;font-size:14px;color:var(--sub)}#pct{font-size:22px;font-weight:600;line-height:1.3;color:var(--go)}#today-t{font-size:14px;color:var(--sub);margin-top:18px;text-wrap:balance}
 .main{height:56px;width:100%;max-width:420px;border-radius:28px;background:var(--go);color:var(--on);font-size:17px;font-weight:600;transition:transform .12s}
 .main:active{transform:scale(.98)}
 .main.run{background:var(--l1);color:var(--ink)}
@@ -89,7 +89,7 @@ dialog h2{font-size:18px;margin-bottom:18px}
 #chips{position:sticky;top:env(safe-area-inset-top,0px);z-index:1;background:var(--bg);display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:-10px -20px 14px;padding:10px 20px}
 #chips button{flex:none;height:44px;padding:0 18px;border-radius:22px;background:var(--fill);font-size:14px;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #chips [aria-pressed=true]{background:var(--l1);font-weight:600}
-#cal{border-top:1px solid var(--line);margin-top:20px;padding-top:20px}#cal h2{margin-bottom:10px}
+#cal{margin:6px 0 20px}
 #heat{--c:18px;--g:4px;display:flex;gap:8px}
 #days{display:grid;grid-template-rows:repeat(7,var(--c));gap:var(--g);padding-top:24px;font-size:13px;line-height:var(--c);color:var(--sub);flex:none}
 #scr{flex:1;overflow-x:auto;padding-bottom:10px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
@@ -170,10 +170,9 @@ nav [aria-selected=true]{border-color:var(--ink)}
 <header><h1 id="name"></h1><button class="text" id="edit">編集</button></header>
 <p id="cap">残り</p>
 <p id="big" role="timer" aria-live="off"><span id="b-hm"></span><small id="b-s"></small></p>
-<div id="meter"><span class="bar"><i id="prog"></i></span></div>
-<p id="today-t"></p>
+<div id="meter"><span class="bar"><i id="prog"></i></span><p><b id="pct"></b><span id="all"></span></p></div>
 <button class="main" id="go"></button>
-<p id="all"></p>
+<p id="today-t"></p>
 </div>
 <div><div class="head"><h2>作業</h2><button class="text" id="add">追加</button></div><ul id="list"></ul></div>
 </div>
@@ -181,17 +180,16 @@ nav [aria-selected=true]{border-color:var(--ink)}
 
 <section id="p-log" role="tabpanel" aria-labelledby="t-log" hidden>
 <div id="chips" role="group" aria-label="作業で絞り込み"></div>
+<div id="cal"><div id="heat"><div id="days" aria-hidden="true"><span></span><span>月</span><span></span><span>水</span><span></span><span>金</span><span></span></div>
+<div id="scr"><div id="months" aria-hidden="true"></div><div id="cells"></div></div></div>
+<p class="key" aria-hidden="true">少<i></i><i class="v1"></i><i class="v2"></i><i class="v3"></i><i class="v4"></i><i class="v5"></i>多</p>
+</div>
 <div id="spans" role="group" aria-label="期間"><button data-m="d">日</button><button data-m="w">週</button><button data-m="m">月</button><button data-m="y">年</button></div>
 <div id="when"><button id="prev"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M11 4.500L6.500 9l4.500 4.500"/></svg><span></span></button><div aria-live="polite"><h2 id="date"></h2><p><span id="ago"></span><button id="today"></button></p></div><button id="next"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M7 4.500L11.500 9 7 13.500"/></svg><span></span></button></div>
 <div id="jump" hidden><button id="back"></button></div>
 <div id="body"><div id="total"><p id="sum"></p><button class="text" id="addlog">記録を追加</button></div><div id="mix" aria-hidden="true"></div><ul id="log"></ul>
 <div id="graph" hidden><button id="gbtn" aria-expanded="false" aria-controls="plot"><span>グラフ</span><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4.500 7l4.500 4.500L13.500 7"/></svg></button>
 <div id="plot" hidden><div id="read" aria-live="polite"></div><div id="bars" role="img" tabindex="0"></div></div></div></div>
-<div id="cal"><h2>カレンダー</h2>
-<div id="heat"><div id="days" aria-hidden="true"><span></span><span>月</span><span></span><span>水</span><span></span><span>金</span><span></span></div>
-<div id="scr"><div id="months" aria-hidden="true"></div><div id="cells"></div></div></div>
-<p class="key" aria-hidden="true">少<i></i><i class="v1"></i><i class="v2"></i><i class="v3"></i><i class="v4"></i><i class="v5"></i>多</p>
-</div>
 <div style="height:28px"></div>
 <button class="text more" id="cardsw" hidden></button>
 <button class="text more" id="logout">ログアウト</button>
