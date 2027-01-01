@@ -39,11 +39,6 @@ adb shell input tap $C;sleep 2;S=$(where 'text=.[^>]*開始');shot c1
 adb shell input tap $S;sleep 3;$F dump --es tag 4small-start;shot c2
 adb shell input tap $S;sleep 3;$F dump --es tag 5small-stop
 adb shell cmd statusbar collapse
-# 暗証番号つきのロック画面で、解除せずに押す
-adb shell locksettings set-pin 1111;card 10 0 0 x;adb shell input keyevent SLEEP;sleep 3;adb shell input keyevent WAKEUP;sleep 3;shot k1
-K=$(where 'text=.[^>]*開始');echo "lock pos $K" >> $O/pos.txt;adb shell input tap $K;sleep 3;$F dump --es tag 6lock-start;shot k2
-adb shell input tap $K;sleep 3;$F dump --es tag 7lock-stop;shot k3;adb shell dumpsys window | grep -E "mDreamingLockscreen|isKeyguardShowing|mShowingLockscreen" >> $O/pos.txt
-adb shell locksettings clear --old 1111
 # 背面タップ用の切り替えと、ホーム画面のウィジェット
 card 10 0 0 x;adb shell input keyevent HOME;sleep 2;adb shell am start -n $P/.Toggle;sleep 1;shot t1;sleep 2;$F dump --es tag t-start
 adb shell am start -n $P/.Toggle;sleep 1;shot t2;sleep 2;$F dump --es tag t-stop
@@ -54,8 +49,15 @@ adb shell input tap $W;sleep 3;$F dump --es tag w-start;shot w2;adb shell input 
 adb shell cmd uimode night no;sleep 4;shot w3;adb shell cmd uimode night yes;sleep 2
 adb shell input swipe 540 1900 540 600 250;sleep 3;I=$(where 'text=.WorkOn');echo "icon $I" >> $O/pos.txt;adb shell input swipe $I $I 1200;sleep 2;shot s1;T=$(where 'text=.開始・停止');echo "short $T" >> $O/pos.txt;[ -n "$T" ] && adb shell input tap $T;sleep 3;$F dump --es tag short-start
 adb shell input keyevent HOME;sleep 1
+adb logcat -d | grep -E 'CHK|FATAL|AndroidRuntime' > $O/mid.txt
+# 暗証番号つきのロック画面で、解除せずに押す
+adb shell locksettings set-pin 1111;card 10 0 0 x;adb shell input keyevent SLEEP;sleep 3;adb shell input keyevent WAKEUP;sleep 3;shot k1
+K=$(where 'text=.[^>]*開始');echo "lock pos $K" >> $O/pos.txt;adb shell input tap $K;sleep 3;$F dump --es tag 6lock-start;shot k2
+adb shell input tap $K;sleep 3;$F dump --es tag 7lock-stop;shot k3;adb shell dumpsys window | grep -E "mDreamingLockscreen|isKeyguardShowing|mShowingLockscreen" >> $O/pos.txt
+adb shell locksettings clear --old 1111
 # 通知を横に払って消す → 時刻の更新では戻らない → 起動で戻る
 adb shell input keyevent HOME;card 10 0 0 x;shade;Y=$(echo $C | cut -d' ' -f2);adb shell input swipe 300 $Y 1070 $Y 120;sleep 2;$F dump --es tag 8swiped;$F tick;sleep 2;$F dump --es tag 9tick
 adb root;sleep 4;adb shell am broadcast -a android.intent.action.BOOT_COMPLETED -p $P;sleep 2;$F dump --es tag 10boot
 adb shell cmd statusbar collapse;adb shell am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:$P;sleep 4;adb exec-out screencap -p > $O/i1.png
+adb wait-for-device;sleep 3
 adb logcat -d | grep -E "chromium|DBG|CHK|FATAL|AndroidRuntime|worktimer|cr_|System.err" | tail -400 > $O/device.txt
