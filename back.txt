@@ -1,0 +1,6 @@
+back1   mCurrentFocus=Window{bb4b4bb u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}
+back2   mCurrentFocus=Window{bb4b4bb u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}
+front30 4
+back30 2
+toggle   mCurrentFocus=Window{716a2a6 u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}
+shortcut 1

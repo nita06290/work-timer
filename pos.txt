@@ -1,0 +1,7 @@
+add 844 1773
+widget 718 173
+icon 340 1546
+short 555 1340
+lock pos 744 663
+    mShowingDream=false mDreamingLockscreen=true
+    isKeyguardShowing=true
