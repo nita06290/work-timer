@@ -4,7 +4,7 @@ import androidx.credentials.*;import androidx.credentials.exceptions.*;import co
 /** 画面はサイトと同じもの（assets/web）を WebView で出す。外のページは中では開かない */
 public class MainActivity extends Activity {
   static final String BASE="https://appassets.androidplatform.net/",SITE="https://nita06290.github.io/work-timer/";
-  static volatile boolean live;static MainActivity me;
+  static volatile boolean live,seen;static MainActivity me;
   WebView web;
   static void poke(){final MainActivity m=me;if(m!=null)m.js("window.onNative&&onNative()");}
   void js(final String s){runOnUiThread(new Runnable(){public void run(){if(web!=null)web.evaluateJavascript(s,null);}});}
@@ -31,8 +31,8 @@ public class MainActivity extends Activity {
   @Override protected void onResume(){super.onResume();live=true;js("window.onNative&&onNative()");}
   @Override protected void onPause(){super.onPause();live=false;if(Store.unsent(this))SyncJob.soon(this);}
   /** 見えていない間は、画面側の描画と動きを止める。保存の途中なら、それは最後まで続く */
-  @Override protected void onStop(){super.onStop();if(web!=null)web.onPause();}
-  @Override protected void onStart(){super.onStart();if(web!=null)web.onResume();}
+  @Override protected void onStop(){super.onStop();seen=false;if(web!=null)web.onPause();}
+  @Override protected void onStart(){super.onStart();seen=true;if(web!=null)web.onResume();}
   @Override protected void onDestroy(){if(me==this)me=null;if(web!=null){web.destroy();web=null;}super.onDestroy();}
   /** 画面の中で戻れるときは戻り、戻る先がなければアプリを裏に回す */
   @Override public void onBackPressed(){if(web==null){moveTaskToBack(true);return;}web.evaluateJavascript("!!(window.onBack&&onBack())",new ValueCallback<String>(){public void onReceiveValue(String v){if(!"true".equals(v))moveTaskToBack(true);}});}
@@ -82,6 +82,8 @@ public class MainActivity extends Activity {
     @JavascriptInterface public void login(){runOnUiThread(new Runnable(){public void run(){MainActivity.this.login(true);}});}
     @JavascriptInterface public void logout(){synchronized(Net.ONE){Store.pref(c,"login").edit().clear().commit();}}
     @JavascriptInterface public void token(final int id){new Thread(new Runnable(){public void run(){String t=null,e="offline";try{t=Net.token(c);}catch(Net.Denied x){e="unauth";}catch(Exception x){}js("cloud.got("+id+","+(t==null?"null":JSONObject.quote(t))+",'"+e+"')");}}).start();}
+    /** ホーム画面に置く確認を出す。対応していないホーム画面なら false */
+    @JavascriptInterface public boolean pin(){android.appwidget.AppWidgetManager m=android.appwidget.AppWidgetManager.getInstance(c);return m!=null&&m.isRequestPinAppWidgetSupported()&&m.requestPinAppWidget(new ComponentName(c,Widget.class),null,null);}
     @JavascriptInterface public boolean canNotify(){return MainActivity.this.canNotify();}
     @JavascriptInterface public void askNotify(){runOnUiThread(new Runnable(){public void run(){if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0)requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},1);}});}
     @JavascriptInterface public void openNotify(){startActivity(new Intent("android.settings.APP_NOTIFICATION_SETTINGS").putExtra("android.provider.extra.APP_PACKAGE",getPackageName()));}

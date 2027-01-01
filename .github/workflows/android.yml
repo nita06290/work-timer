@@ -28,7 +28,7 @@ jobs:
       # 本物のAndroidで、偽のログイン情報を使って画面の切り替えを確かめる
       - uses: reactivecircus/android-emulator-runner@v2
         continue-on-error: true
-        timeout-minutes: 12
+        timeout-minutes: 15
         with:
           api-level: 35
           target: google_apis

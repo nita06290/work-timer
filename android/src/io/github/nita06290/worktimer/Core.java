@@ -135,6 +135,7 @@ final class Core {
     JSONObject p=one(all,acts.getJSONObject(a),a,now).put("uid",old.getString("uid")).put("pending",false);
     p.put("timer",on?new JSONObject().put("on",true).put("id",t.getString("id")).put("a",a).put("s",t.getLong("s")):new JSONObject().put("on",false));
     JSONArray w=new JSONArray();for(Iterator<?> i=acts.keys();i.hasNext();){String k=(String)i.next();JSONObject x=acts.getJSONObject(k);double h=x.optDouble("warn",0);if(alive(acts,k)&&h>0)w.put(one(all,x,k,now).put("warn",(long)(h*HOUR)));}
+    if(old.optBoolean("off"))p.put("off",true);
     return p.put("warns",w);
   }
   static boolean alive(JSONObject acts,String a){JSONObject x=acts.optJSONObject(a);return x!=null&&!x.optBoolean("del");}

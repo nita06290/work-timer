@@ -16,6 +16,7 @@ public class Fake extends BroadcastReceiver {
   @Override public void onReceive(final Context c,Intent i){
     if("card".equals(i.getStringExtra("do"))){card(c,i.getIntExtra("long",0)==1?"とても長い名前の作業のテスト":"絵",i.getIntExtra("done",0),i.getIntExtra("on",0)==1,i.getStringExtra("mode"));return;}
     if("dump".equals(i.getStringExtra("do"))){dump(c,i.getStringExtra("tag"));return;}
+    if("pin".equals(i.getStringExtra("do"))){android.appwidget.AppWidgetManager.getInstance(c).requestPinAppWidget(new ComponentName(c,Widget.class),null,null);return;}
     if("tick".equals(i.getStringExtra("do"))){Panel.show(c,false);return;}
     if("warn".equals(i.getStringExtra("do"))){try{synchronized(Store.class){JSONObject d=Store.read(c),p=d.getJSONObject("snap");p.put("warns",new JSONArray().put(new JSONObject(p.toString()).put("warn",24*Core.HOUR)));Store.write(c,d);}Panel.show(c,false);}catch(JSONException e){}return;}
     final MainActivity m=MainActivity.me;if("look".equals(i.getStringExtra("do"))){m.js(LOOK);return;}

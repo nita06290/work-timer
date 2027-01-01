@@ -76,7 +76,8 @@ h2{font-size:13px;font-weight:400;color:var(--sub)}
 #alert{grid-column:1/-1;width:100%;display:flex;gap:12px;align-items:center;justify-content:space-between;text-align:left;background:var(--fill);color:var(--ink);border-radius:10px;padding:12px 14px;margin-bottom:12px;font-size:13px;line-height:1.5}
 #alert span:last-child{flex:none;background:var(--go);color:var(--on);border-radius:8px;padding:0 14px;line-height:34px;font-weight:500}
 dialog p,dialog li{font-size:14px;color:var(--sub)}dialog a{color:var(--go)}
-dialog ol{margin:0 0 18px;padding-left:1.4em;display:grid;gap:8px}
+dialog h3{font-size:14px;font-weight:500;margin:22px 0 4px}#d-quick h2{margin-bottom:0}#d-quick .acts{margin-top:12px}#pin-t{margin-top:10px}
+dialog ol{margin:6px 0 12px;padding-left:1.4em;display:grid;gap:8px}
 #first{max-width:420px;margin:6vh auto 0}#first h1{font-size:22px;line-height:1.35;margin-bottom:28px}
 form{display:grid;gap:18px}
 label{display:grid;gap:6px;font-size:14px;color:var(--sub)}
@@ -195,6 +196,7 @@ nav [aria-selected=true]{border-color:var(--ink)}
 <div id="graph" hidden><button id="gbtn" aria-expanded="false" aria-controls="plot"><span>グラフ</span><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4.500 7l4.500 4.500L13.500 7"/></svg></button>
 <div id="plot" hidden><div id="read" aria-live="polite"></div><div id="bars" role="img" tabindex="0"></div></div></div></div>
 <div style="height:28px"></div>
+<button class="text more" id="quick" hidden>すばやく開始・停止する方法</button>
 <button class="text more" id="cardsw" hidden></button>
 <button class="text more" id="logout">ログアウト</button>
 </section>
@@ -221,6 +223,15 @@ nav [aria-selected=true]{border-color:var(--ink)}
 <button type="button" class="del" id="ses-del"></button>
 </form></dialog>
 
+<dialog id="d-quick" aria-labelledby="quick-h"><h2 id="quick-h">すばやく開始・停止する方法</h2>
+<h3>ホーム画面のウィジェット</h3><p>残り時間を見ながら、1回押すだけで切り替えられます。</p>
+<div class="acts"><button type="button" class="ok" id="pin">ホーム画面に置く</button></div>
+<p id="pin-t" hidden>ホーム画面の何もない所を長押しし、「ウィジェット」から WorkOn を選んでください。</p>
+<h3>背面を2回タップ（Pixel 4a 5G以降）</h3>
+<ol><li>スマホの設定で「システム」→「ジェスチャー」→「クイックタップ」を開き、オンにする</li><li>「アプリを開く」を選び、その横の歯車を押す</li><li>WorkOn の横の歯車を押し、「開始・停止」を選ぶ</li></ol>
+<p>開始は1回、停止は2回ふるえます。</p>
+<div class="acts"><button type="button" data-close>閉じる</button></div>
+</dialog>
 <dialog id="d-long" aria-labelledby="long-h"><h2 id="long-h">まだ続けていますか</h2>
 <form id="f-long" novalidate>
 <p id="long-t"></p>

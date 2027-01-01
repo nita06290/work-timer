@@ -134,7 +134,7 @@ function snap(){
   const a=cfg&&acts.find(x=>x.id===(st.timer.on?st.timer.a:sel));if(!a)return null;
   const k=key(Date.now()),t=st.timer;
   return{uid:cfg.uid,a:a.id,name:a.name,goal:a.goal,total:total[a.id]||0,k,done:byDay[k]?.[a.id]||0,end:dueEnd(a),timer:t.on?{on:true,id:t.id,a:t.a,s:t.s}:{on:false},pending:ops.length>0,
-    ...(APP&&{warns:acts.filter(x=>x.warn).map(x=>({a:x.id,name:x.name,goal:x.goal,total:total[x.id]||0,k,done:byDay[k]?.[x.id]||0,end:dueEnd(x),warn:x.warn*H}))})};
+    ...(APP&&!store.get('card',true)&&{off:true}),...(APP&&{warns:acts.filter(x=>x.warn).map(x=>({a:x.id,name:x.name,goal:x.goal,total:total[x.id]||0,k,done:byDay[k]?.[x.id]||0,end:dueEnd(x),warn:x.warn*H}))})};
 }
 function dueEnd(a){const [y,m,d]=(a.due||yearEnd()).split('-').map(Number);return new Date(y,m-1,d+1).getTime()}
 function take(list){
@@ -155,7 +155,7 @@ async function cardStep(){
   }
 }
 function saveCard(force){
-  if(APP){for(;;){const {inbox}=JSON.parse(APP.read());if(inbox.length)take(inbox);const s=JSON.stringify(store.get('card',true)?snap():null);if(!force&&!inbox.length&&s===cardLast)break;if(APP.save(s,inbox.length)){cardLast=s;break}}return Promise.resolve()}
+  if(APP){for(;;){const {inbox}=JSON.parse(APP.read());if(inbox.length)take(inbox);const s=JSON.stringify(snap());if(!force&&!inbox.length&&s===cardLast)break;if(APP.save(s,inbox.length)){cardLast=s;break}}return Promise.resolve()}
   if(!CARD)return Promise.resolve();
   if(force)cardForce=true;if(cardBusy){cardAgain=true;return cardBusy}
   return cardBusy=(async()=>{do{cardAgain=false;try{await cardStep()}catch(e){console.warn(e)}}while(cardAgain);cardBusy=null})();
@@ -476,6 +476,7 @@ if(CARD)navigator.serviceWorker.addEventListener('message',()=>saveCard());
 if(CARD)Promise.race([saveCard(true),new Promise(r=>setTimeout(r,1500))]).then(runQuick);else{saveCard(true);runQuick()}
 /* 通知のボタンが押されたとき、画面に戻ったときにアプリ側から呼ばれる */
 /* スマホの「戻る」: 記録の中で移った分を戻り、次にタイマーへ、最後にアプリを裏に回す */
+if(APP){$('quick').hidden=false;$('quick').onclick=()=>$('d-quick').showModal();$('pin').onclick=()=>{$('pin-t').hidden=APP.pin()}}
 if(APP)window.onBack=()=>{const d=document.querySelector('dialog[open]');if(d){if(d.id==='d-long')still();d.close();return true}if(tab==='log'){if(!back())show('timer');return true}return false};
 if(APP)window.onNative=()=>{drawCardSw();saveCard(true);draw();sync();checkLong()};
 /* 画面を出してから、ログインと同期の部品を読み込む */

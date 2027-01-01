@@ -39,17 +39,18 @@ final class Panel {
   static synchronized void show(Context c,boolean fresh){
     JSONObject s;boolean gone;
     synchronized(Store.class){s=Store.read(c).optJSONObject("snap");if(fresh)Store.pref(c,"card").edit().putBoolean("gone",false).commit();gone=Store.pref(c,"card").getBoolean("gone",false);}
+    Widget.show(c);
     if(s==null){nm(c).cancel(ID);((AlarmManager)c.getSystemService(Context.ALARM_SERVICE)).cancel(cast(c,"tick"));return;}
-    long now=System.currentTimeMillis();Core.Plan p=Core.plan(s,now);
+    long now=System.currentTimeMillis();Core.Plan p=Core.plan(s,now);boolean off=s.optBoolean("off");if(off){gone=true;nm(c).cancel(ID);} /* 通知を切っていても、ウィジェットと背面タップは使える */
     try{
       if(!gone){
         Notification.Builder b=builder(c,"panel","開始・停止のパネル",3).setContentTitle(s.optString("name")+(p.on?"を計測中":"は停止中")).setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false).setDeleteIntent(cast(c,"gone"));
         Class<?> B=Notification.Builder.class;B.getMethod("setCustomContentView",RemoteViews.class).invoke(b,view(c,s,p,false));B.getMethod("setCustomBigContentView",RemoteViews.class).invoke(b,view(c,s,p,true));
         b.setStyle((Notification.Style)Class.forName("android.app.Notification$DecoratedCustomViewStyle").getConstructor().newInstance());nm(c).notify(ID,b.build());
       }
-      long at=Core.next0(now)+1000,w=warn(c,s,now);boolean exact=false;
+      long at=Core.next0(now)+1000,w=off?0:warn(c,s,now);boolean exact=false;
       if(w>0&&w<at){at=w;exact=true;}
-      if(p.on){if(p.rem()>0)at=Math.min(at,now+p.rem()+300);if(p.left()>0)at=Math.min(at,now+p.left()+300);if(!gone)at=Math.min(at,now+5*60000L);}
+      if(p.on){if(p.rem()>0)at=Math.min(at,now+p.rem()+300);if(p.left()>0)at=Math.min(at,now+p.left()+300);if(!gone||Widget.ids(c).length>0)at=Math.min(at,now+5*60000L);}
       AlarmManager am=(AlarmManager)c.getSystemService(Context.ALARM_SERVICE);PendingIntent t=cast(c,"tick");
       if(exact&&at==w)am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,at,t);else am.set(AlarmManager.RTC,at,t);
     }catch(ReflectiveOperationException e){throw new RuntimeException(e);}
