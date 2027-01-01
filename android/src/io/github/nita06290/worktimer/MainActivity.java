@@ -19,7 +19,7 @@ public class MainActivity extends Activity {
     web.setWebViewClient(new WebViewClient(){
       @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest r){
         Uri u=r.getUrl();if(!"appassets.androidplatform.net".equals(u.getHost()))return null;
-        String p=u.getPath();if(p==null||p.equals("/"))p="/index.html";String t=p.endsWith(".html")?"text/html":p.endsWith(".js")?"text/javascript":p.endsWith(".png")?"image/png":"application/octet-stream";
+        String p=u.getPath();if(p==null||p.equals("/"))p="/index.html";String t=p.endsWith(".html")?"text/html":p.endsWith(".js")?"text/javascript":p.endsWith(".png")?"image/png":p.endsWith(".woff")?"font/woff":"application/octet-stream";
         try{if(p.contains(".."))throw new IOException();return new WebResourceResponse(t,t.startsWith("text")?"utf-8":null,getAssets().open("web"+p));}
         catch(IOException e){return new WebResourceResponse("text/plain","utf-8",404,"Not Found",null,new ByteArrayInputStream(new byte[0]));}
       }
