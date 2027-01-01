@@ -44,10 +44,10 @@ card 10 0 0 x;adb shell input keyevent HOME;sleep 2;adb shell am start -n $P/.To
 adb shell am start -n $P/.Toggle;sleep 1;shot t2;sleep 2;$F dump --es tag t-stop
 adb shell dumpsys window | grep mCurrentFocus | sed 's/^/toggle /' >> $O/back.txt;adb shell dumpsys shortcut | grep -c "id=toggle" | sed 's/^/shortcut /' >> $O/back.txt
 adb shell am start -W -n $P/.MainActivity;sleep 4;$F pin;sleep 4;shot w0;A=$(where 'text=.(Add to|Add auto)[^>]*');echo "add $A" >> $O/pos.txt;adb shell input tap $A;sleep 3
-adb shell input keyevent HOME;sleep 1;adb shell input keyevent HOME;sleep 2;card 10 1 0 x;sleep 1;shot w1;W=$(where 'content-desc=.開始');echo "widget $W" >> $O/pos.txt
+adb shell input keyevent HOME;sleep 1;adb shell input keyevent HOME;sleep 2;adb shell input swipe 950 1000 100 1000 200;sleep 2;card 10 1 0 x;sleep 1;shot w1;W=$(where 'content-desc=.開始');echo "widget $W" >> $O/pos.txt
 adb shell input tap $W;sleep 3;$F dump --es tag w-start;shot w2;adb shell input tap $W;sleep 3;$F dump --es tag w-stop
 adb shell cmd uimode night no;sleep 4;shot w3;adb shell cmd uimode night yes;sleep 2
-adb shell input swipe 540 1900 540 600 250;sleep 3;I=$(where 'text=.WorkOn');echo "icon $I" >> $O/pos.txt;adb shell input swipe $I $I 1200;sleep 2;shot s1;T=$(where 'text=.開始・停止');echo "short $T" >> $O/pos.txt;[ -n "$T" ] && adb shell input tap $T;sleep 3;$F dump --es tag short-start
+adb shell input keyevent HOME;sleep 2;adb shell input swipe 540 1250 540 300 200;sleep 3;shot s0;I=$(where 'text=.WorkOn');echo "icon $I" >> $O/pos.txt;adb shell input swipe $I $I 1200;sleep 2;shot s1;T=$(where 'text=.開始・停止');echo "short $T" >> $O/pos.txt;[ -n "$T" ] && adb shell input tap $T;sleep 3;$F dump --es tag short-start
 adb shell input keyevent HOME;sleep 1
 adb logcat -d | grep -E 'CHK|FATAL|AndroidRuntime' > $O/mid.txt
 # 暗証番号つきのロック画面で、解除せずに押す
